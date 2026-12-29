@@ -1,0 +1,353 @@
+<!doctype html>
+<!-- MANIA PLAYER 页面入口：声明界面骨架与脚本加载顺序；游戏逻辑由 js/ 模块负责。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0c1015" />
+  <meta name="description" content="osu!mania 1K–18K 浏览器模拟器，支持 .osz 谱面、.osk 皮肤与毫秒判定。" />
+  <meta property="og:title" content="osu!mania Browser Player" />
+  <meta property="og:description" content="在浏览器中游玩 1K–18K osu!mania 谱面，支持自定义皮肤和快捷键。" />
+  <meta property="og:type" content="website" />
+  <title>MANIA LAB · 浏览器节奏工作台</title>
+  <link rel="stylesheet" href="css/rhythm4k.css?v=0.17.19" />
+  <link rel="stylesheet" href="css/mania-practice.css?v=0.17.19" />
+  <link rel="stylesheet" href="css/mania-review.css?v=0.17.19" />
+  <link rel="stylesheet" href="css/mania-settings.css?v=0.17.19" />
+  <link rel="stylesheet" href="css/mania-workspace.css?v=0.17.19" />
+</head>
+<body>
+  <div id="pageBackgroundLayer" aria-hidden="true"></div>
+  <main>
+    <div class="title"><div><h1>osu!mania</h1><p>网页模拟器 · MANIA PLAYER <span class="app-version">v0.17.19</span></p></div><p id="keySummary">D F J K</p></div>
+    <div class="board">
+      <canvas id="game" width="520" height="760"></canvas>
+      <div id="menu" class="overlay">
+        <h2>载入 .osz 谱面</h2>
+        <p>支持 osu!mania 专谱：1K–18K、特殊BPM / SV 变速 / 长按音符<br>轨道按键可在下方快捷键面板中自定义</p>
+        <label id="oszInputLabel" class="sr-only" for="oszInput">谱面文件（.osu、.osz）</label>
+        <input type="file" id="oszInput" accept=".osz,.osu" multiple hidden />
+        <button id="loadBtn">选择 .osu / .osz 文件</button>
+        <input type="file" id="resourceInput" aria-label="独立谱面的配套资源" accept=".osb,.mp3,.ogg,.wav,.flac,.m4a,.aac,.opus,.jpg,.jpeg,.png,.webp,.gif,.bmp,.mp4,.webm,.mov" multiple hidden />
+        <button id="resourceBtn" type="button" disabled>添加配套资源</button>
+        <label id="skinInputLabel" class="sr-only" for="skinInput">皮肤文件</label>
+        <input type="file" id="skinInput" accept=".osk" hidden />
+        <button id="skinBtn" type="button">加载 .osk 皮肤</button>
+        <button id="defaultSkinBtn" type="button">使用极简白条皮肤</button>
+        <div class="file-info" id="fileInfo">尚未载入谱面</div>
+        <label id="difficultyLabel" class="sr-only" for="difficulty">选择谱面难度</label>
+        <select id="difficulty" hidden></select>
+        <div id="difficultySortWrap" class="difficulty-sort" hidden>
+          <label for="difficultySort">难度排序</label>
+          <select id="difficultySort">
+            <option value="stars">Mania 难度</option>
+            <option value="duration">音乐时长</option>
+            <option value="bpm">BPM</option>
+            <option value="keys">键数</option>
+            <option value="notes">音符数量</option>
+            <option value="name">名称</option>
+          </select>
+          <button id="difficultySortOrder" type="button" aria-label="切换难度排序方向">降序 ↓</button>
+        </div>
+        <label id="audioTrackLabel" class="visual-setting audio-track-setting" for="audioTrackSelect" hidden>音乐音轨</label>
+        <select id="audioTrackSelect" hidden aria-label="选择音乐音轨"></select>
+        <button id="startBtn" disabled>开始演奏</button>
+        <button id="practiceBtn" type="button" hidden>分段练习</button>
+        <input id="replayInput" type="file" accept=".json,application/json" hidden />
+        <button id="importReplayBtn" type="button">导入回放</button>
+        <button id="exportReplayBtn" type="button" hidden>导出最近回放</button>
+        <button id="playReplayBtn" type="button" hidden>播放最近回放</button>
+        <input id="scoreInput" type="file" accept=".json,application/json" hidden />
+        <button id="importScoreBtn" type="button">导入加密成绩</button>
+        <button id="exportScoreBtn" type="button">导出加密成绩</button>
+        <div id="replayStatus" class="replay-status" aria-live="polite"></div>
+        <div id="roomControls" class="room-controls" aria-label="本地多人房间">
+          <input id="roomIdInput" type="text" inputmode="text" maxlength="32" placeholder="房间号，例如 mania-room" />
+          <input id="relayUrlInput" type="url" inputmode="url" placeholder="公网中继（可选）：wss://example.com" />
+          <button id="createRoomBtn" type="button">创建本地房间</button>
+          <button id="leaveRoomBtn" type="button" hidden>离开房间</button>
+          <button id="roomReplayBtn" type="button" hidden>载入房间回放</button>
+          <div id="roomStatus" class="replay-status" aria-live="polite"></div>
+        </div>
+        <button id="demoBtn" type="button">运行内置练习谱面</button>
+        <button id="selfTestBtn" type="button">自动验证游戏流程</button>
+        <button id="previewBtn" hidden>▶ 试听音乐</button>
+      </div>
+      <div id="result" class="overlay hidden">
+        <div class="result-heading">
+          <small>RESULTS</small>
+          <h2 id="resultTitle">演奏完成</h2><p id="resultOutcome" class="result-outcome" role="status"></p>
+        </div>
+        <p id="resultMapInfo" class="result-map-info"></p>
+        <div class="result-top">
+          <div><small>SCORE</small><b id="rScoreVal">0</b></div>
+          <div id="rGrade">-</div>
+        </div>
+        <div class="result-grid result-summary-grid">
+          <div><small>ACCURACY</small><b id="rAccVal">0%</b></div>
+          <div><small>MAX COMBO</small><b id="rCombo">0</b></div>
+          <div><small>COMPLETION</small><b id="rCompletion">0%</b><span id="rParts">0 / 0</span></div>
+          <div><small>UNSTABLE RATE</small><b id="rUr">0.00</b><span>ms × 10</span></div>
+        </div>
+        <div class="result-grid result-judgement-grid" aria-label="判定统计">
+          <div><small>PERFECT</small><b id="rPerfect" style="color:var(--c1)">0</b></div>
+          <div><small>GREAT</small><b id="rGreat" style="color:var(--c2)">0</b></div>
+          <div><small>GOOD</small><b id="rGood">0</b></div>
+          <div><small>OK · 100</small><b id="rOkMeh">0</b></div>
+          <div><small>MEH · 50</small><b id="rMeh">0</b></div>
+          <div><small>MISS</small><b id="rMiss" style="color:var(--c0)">0</b></div>
+        </div>
+        <div class="result-grid result-timing-grid" aria-label="击打偏差统计">
+          <div><small>AVERAGE</small><b id="rMean">—</b></div>
+          <div><small>MEDIAN</small><b id="rMedian">—</b></div>
+          <div><small>MAX EARLY</small><b id="rEarly">—</b></div>
+          <div><small>MAX LATE</small><b id="rLate">—</b></div>
+        </div>
+        <div id="resultCalibration" hidden></div>
+        <details id="resultLatency" hidden>
+          <summary>输入延迟<span id="latencySummary"></span></summary>
+          <div class="latency-body">
+            <table aria-label="本局浏览器输入和反馈耗时，单位毫秒">
+              <thead><tr><th scope="col">测量阶段</th><th scope="col">次数</th><th scope="col">中位数</th><th scope="col">P95</th></tr></thead>
+              <tbody id="latencyRows"></tbody>
+            </table>
+            <p id="latencyNote"></p>
+            <p>单位为毫秒。P95 表示 95% 的记录在该时间内完成。接收从浏览器生成事件算起，处理从游戏收到事件算起。声音和画面均从事件生成算到提交，不能与前两项相加。</p>
+            <p>不含键盘硬件、扬声器和屏幕的物理延迟。请按击打偏差调整补偿，勿直接填入本表数值。</p>
+          </div>
+        </details>
+        <div id="resultReview" hidden></div>
+        <div class="leaderboard"><h3>本地排行榜 · 当前谱面</h3><ol id="resultBoard"></ol></div>
+        <button id="adjustPractice" type="button" hidden>调整练习区间</button>
+        <div class="result-actions"><button id="againBtn">再来一次</button><button id="resultMenuBtn">返回菜单</button></div>
+      </div>
+      <button id="skipBtn" class="skip-button hidden" type="button" aria-label="跳过前奏">SKIP <span>››</span></button>
+    </div>
+    <div class="keypad" id="keypad" aria-hidden="true"></div>
+    <details class="shortcuts">
+      <summary>快捷键（点击按键即可修改）</summary>
+      <div class="shortcut-grid" id="shortcutGrid"></div>
+      <button id="resetKeysBtn" type="button">恢复当前键数默认键位</button>
+      <button id="resetAllSettingsBtn" type="button">重置全部 MANIA PLAYER 设置</button>
+      <details id="settingsTransfer" class="settings-group">
+        <summary>设置备份与恢复</summary>
+        <div class="settings-group-body">
+          <button id="exportSettingsBtn" type="button">导出设置</button>
+          <button id="importSettingsBtn" type="button" aria-haspopup="dialog">导入设置</button>
+          <input id="settingsInput" type="file" accept="application/json,.json" hidden>
+          <small id="settingsPortabilityStatus" role="status" aria-live="polite">用 JSON 迁移个人偏好。可分组恢复，不含成绩、回放或身份密钥。</small>
+        </div>
+      </details>
+      <label class="visual-setting" for="keyCountSelect">键数 <select id="keyCountSelect"></select><span>未开始时切换</span></label>
+      <div class="visual-setting"><label for="trackOpacity">轨道背景不透明度</label><input id="trackOpacity" type="range" min="0" max="100" step="5" value="100"><output id="trackOpacityValue">100%</output></div>
+      <div class="visual-setting"><label for="trackTop">轨道上留白</label><input id="trackTop" type="range" min="0" max="40" step="1" value="0"><output id="trackTopValue">0%</output></div>
+      <div class="visual-setting"><label for="trackBottom">轨道下留白</label><input id="trackBottom" type="range" min="0" max="40" step="1" value="0"><output id="trackBottomValue">0%</output></div>
+      <div class="visual-setting"><label for="trackLeft">轨道左留白</label><input id="trackLeft" type="range" min="0" max="40" step="1" value="0"><output id="trackLeftValue">0%</output></div>
+      <div class="visual-setting"><label for="trackRight">轨道右留白</label><input id="trackRight" type="range" min="0" max="40" step="1" value="0"><output id="trackRightValue">0%</output></div>
+      <div id="trackFillRow" class="visual-setting"><button id="trackFill" type="button">轨道四边铺满</button></div>
+      <div class="visual-setting"><label for="playfieldOffsetX">整体左右位置</label><input id="playfieldOffsetX" type="range" min="-100" max="100" step="5" value="0"><output id="playfieldOffsetXValue">0%</output></div>
+      <div class="visual-setting"><label for="playfieldHeight">游玩区高度</label><input id="playfieldHeight" type="range" min="60" max="100" step="5" value="100"><output id="playfieldHeightValue">100%</output></div>
+      <div class="visual-setting"><label for="playfieldOffsetY">游玩区上下位置</label><input id="playfieldOffsetY" type="range" min="-100" max="100" step="5" value="0"><output id="playfieldOffsetYValue">0%</output></div>
+      <div class="visual-setting"><label for="playfieldWidth">游玩区宽度</label><input id="playfieldWidth" type="range" min="70" max="150" step="5" value="100"><output id="playfieldWidthValue">100%</output></div>
+      <label class="visual-setting" for="showLaneSeparators">默认轨道分隔线 <input id="showLaneSeparators" type="checkbox"><span>极简皮肤默认关闭</span></label>
+      <label class="visual-setting" for="showKeyHints">显示轨道键位提示 <input id="showKeyHints" type="checkbox"><span>判定区按键字母</span></label>
+      <label class="visual-setting" for="showLaneGlow">击打发光 <input id="showLaneGlow" type="checkbox"><span>可选视觉反馈</span></label>
+      <div class="visual-setting"><label for="hitFlashStrength">击打闪光强度</label><input id="hitFlashStrength" type="range" min="0" max="100" step="5" value="30"><output id="hitFlashStrengthValue">30%</output></div>
+      <div class="visual-setting"><label for="hitFlashDuration">击打闪光时长</label><input id="hitFlashDuration" type="range" min="30" max="500" step="10" value="120"><output id="hitFlashDurationValue">120ms</output></div>
+      <label class="visual-setting" for="hitFlashColorMode">击打反馈样式 <select id="hitFlashColorMode"><option value="white">极简白线</option><option value="skin">皮肤原始颜色</option></select></label>
+      <div class="visual-setting"><label for="glowHeight">击打淡出距离</label><input id="glowHeight" type="range" min="0.1" max="1" step="0.05" value="0.65"><output id="glowHeightValue">65%</output></div>
+      <div class="visual-setting"><label for="scrollSpeed">下落速度</label><input id="scrollSpeed" type="range" min="0.1" max="8" step="0.1" value="1"><output id="scrollSpeedValue">1.0x</output></div>
+      <label class="visual-setting" for="scrollDirection">滚动方向 <select id="scrollDirection"><option value="down">向下</option><option value="up">向上</option></select></label>
+      <button id="resetVisualsBtn" type="button">恢复默认外观设置</button>
+      <div class="visual-setting"><label for="audioOffset">音频偏移</label><input id="audioOffset" type="range" min="-200" max="200" step="1" value="0"><output id="audioOffsetValue">0 ms</output></div>
+      <div class="visual-setting"><label for="inputOffset">输入补偿</label><input id="inputOffset" type="range" min="-100" max="100" step="1" value="0"><output id="inputOffsetValue">0 ms</output></div>
+      <div class="input-hint" id="inputHint"><span>偏晚调大，偏早调小。只影响手动按下和松开，下局生效。</span><button type="button" id="resetInputOffset">补偿归零</button></div>
+      <label class="visual-setting" for="timingFeedback">判定提示 <select id="timingFeedback"><option value="timing">判定与早晚</option><option value="grade">仅判定</option><option value="minimal">仅失误</option></select></label>
+      <label class="visual-setting" for="canvasLatency">画布响应 <select id="canvasLatency" aria-describedby="canvasStatus"><option value="auto">自动</option><option value="fast">低延迟</option><option value="standard">兼容</option></select></label>
+      <small id="canvasStatus" role="status"></small>
+      <label class="visual-setting" for="lowLatencyHits">低延迟打击声 <input id="lowLatencyHits" type="checkbox" checked><span>保留软限幅</span></label>
+      <small id="hitSoundHint">关闭后使用和弦动态压缩。可在「音量」中试听。</small>
+      <div class="audio-settings" aria-label="音量设置"><h3>音量</h3>
+        <div class="visual-setting"><label for="masterVolume">主音量</label><input id="masterVolume" type="range" min="0" max="1" step="0.01" value="1"><output id="masterVolumeValue">100%</output></div>
+        <div class="visual-setting"><label for="musicVolume">音乐</label><input id="musicVolume" type="range" min="0" max="1" step="0.01" value="1"><output id="musicVolumeValue">100%</output></div>
+        <div class="visual-setting"><label for="hitsoundVolume">音效</label><input id="hitsoundVolume" type="range" min="0" max="1" step="0.01" value="1"><output id="hitsoundVolumeValue">100%</output></div>
+        <div class="visual-setting"><label for="hitsoundBoost">打击声增强</label><input id="hitsoundBoost" type="range" min="1" max="6" step="0.25" value="3"><output id="hitsoundBoostValue">3.00x</output></div>
+        <div id="hitsoundPreviewRow" class="visual-setting" role="group" aria-label="打击声音色与试听">
+          <div class="hit-tone-picker">
+            <label for="builtinHitTone">默认打击声</label>
+            <select id="builtinHitTone" aria-describedby="hitToneHint">
+              <option value="auto">自动 · 跟随谱面</option>
+              <option value="normal">普通 · Normal</option>
+              <option value="soft">柔和 · Soft</option>
+              <option value="drum">鼓点 · Drum</option>
+              <option value="hitwhistle">哨音 · Whistle</option>
+              <option value="hitfinish">结束音 · Finish</option>
+              <option value="hitclap">拍手 · Clap</option>
+            </select>
+          </div>
+          <label class="hit-tone-priority">优先使用内置音<input type="checkbox" id="preferBuiltinHit" aria-describedby="hitToneHint" disabled></label>
+          <small id="hitToneHint">选择一种音色后，可优先使用内置音。</small>
+          <button id="previewHitsound" type="button" title="按演奏设置试听首个音符" aria-describedby="hitsoundPreviewStatus">试听打击声</button>
+          <button id="previewBuiltinHit" type="button" aria-describedby="hitsoundPreviewStatus" title="试听所选内置音，自动模式试听普通音">对比内置音</button>
+          <span id="hitsoundPreviewStatus" role="status" aria-live="polite">内置</span>
+        </div>
+      </div>
+      <div class="visual-setting"><label for="linePosition">判定线行程位置</label><input id="linePosition" type="range" min="0" max="100" step="1" value="87"><output id="linePositionValue">87%</output></div>
+      <div id="lineEdgeRow" class="visual-setting"><button id="lineEdge" type="button">判定线贴边</button></div>
+      <div class="visual-setting"><label for="lineWidth">判定线宽度</label><input id="lineWidth" type="range" min="30" max="100" step="1" value="100"><output id="lineWidthValue">100%</output></div>
+      <div class="visual-setting"><label for="lineSize">判定线大小</label><input id="lineSize" type="range" min="2" max="16" step="1" value="2"><output id="lineSizeValue">2px</output></div>
+      <label class="visual-setting" for="showJudgeGuide">判定区间参考线 <input id="showJudgeGuide" type="checkbox"><span>显示</span></label>
+      <label class="visual-setting" for="healthEnabled">血条 <input id="healthEnabled" type="checkbox"><span>显示</span></label>
+      <div class="visual-setting"><label for="healthY">血条位置</label><input id="healthY" aria-describedby="healthPositionHint" type="range" min="4" max="96" step="1" value="10"><output id="healthYValue">10%</output></div>
+      <label class="visual-setting" for="healthSide">血条侧边 <select id="healthSide"><option value="left">左侧</option><option value="right">右侧</option></select></label>
+      <label class="visual-setting" for="healthStyle">血条样式 <select id="healthStyle"><option value="side">侧边竖条</option><option value="top">顶部横条</option></select></label>
+      <div class="visual-setting"><label for="healthWidth">血条长度</label><input id="healthWidth" type="range" min="20" max="100" step="1" value="100"><output id="healthWidthValue">100%</output></div>
+      <div class="visual-setting"><label for="healthSize">血条厚度</label><input id="healthSize" type="range" min="2" max="16" step="1" value="5"><output id="healthSizeValue">5px</output></div>
+      <label class="visual-setting" for="storyboardFit">故事板显示方式 <select id="storyboardFit"><option value="native">lazer 原始坐标</option><option value="cover">铺满屏幕（裁切）</option><option value="stretch">拉伸填充屏幕</option></select></label>
+      <label class="visual-setting" for="showStoryboard">启用故事板 <input id="showStoryboard" type="checkbox" checked><span>显示 .osu / .osb 动画</span></label>
+      <label class="visual-setting" for="videoBackgroundEnabled">视频背景 <input id="videoBackgroundEnabled" type="checkbox"><span>允许加载</span></label>
+      <div class="background-settings" aria-label="背景设置"><h3>背景</h3>
+        <div class="visual-setting"><label for="backgroundDim">背景暗化</label><input id="backgroundDim" type="range" min="0" max="100" step="1" value="70"><output id="backgroundDimValue">70%</output></div>
+        <div class="visual-setting"><label for="backgroundBlur">背景模糊</label><input id="backgroundBlur" type="range" min="0" max="24" step="1" value="0"><output id="backgroundBlurValue">0px</output></div>
+      </div>
+      <label class="visual-setting" for="skipSilence">前奏跳过按钮 <input id="skipSilence" type="checkbox" checked><span>保留首 Note 前 3 秒</span></label>
+      <label class="visual-setting" for="skipOutro">尾奏跳过按钮 <input id="skipOutro" type="checkbox" checked><span>判定完成后可结束</span></label>
+      <label class="visual-setting" for="autoSkipIntro">自动跳过前奏 <input id="autoSkipIntro" type="checkbox"><span>所有游玩模式</span></label>
+      <label class="visual-setting" for="autoPlaySkipSilence">AutoPlay 跳过前奏 <input id="autoPlaySkipSilence" type="checkbox" checked><span>独立于手动按钮</span></label>
+      <label class="visual-setting" for="autoPlaySkipOutro">AutoPlay 跳过尾奏 <input id="autoPlaySkipOutro" type="checkbox" checked><span>判定结束后结算</span></label>
+      <label class="visual-setting" for="autoPlayTimeline">Auto 时间线 <select id="autoPlayTimeline"><option value="notes">首个—最后音符</option><option value="music">完整音乐时间</option></select></label>
+      <div class="visual-setting"><label for="autoPlaySeek">AutoPlay 跳转</label><input id="autoPlaySeek" type="range" min="0" max="100" step="0.1" value="0" disabled><output id="autoPlaySeekValue">0%</output></div>
+      <div id="autoPlayTransport" class="auto-transport" role="group" aria-label="AutoPlay 时间控制"><p id="autoPlayTime" aria-live="off">尚未开始 AutoPlay</p><div><button id="autoPlayFirst" type="button" disabled>首音符</button><button id="autoPlayPause" type="button" disabled>暂停谱面</button><button id="autoPlayLast" type="button" disabled>末音符</button></div><small id="autoPlayRangeHint">音符范围包含长条尾部；暂停后仍可跳转</small></div>
+      <label class="visual-setting" for="autoPlay">自动播放 <input id="autoPlay" type="checkbox"><span>按谱面自动击打</span></label>
+      <label class="visual-setting" for="noFail">不死模式 <input id="noFail" type="checkbox"><span>血量不会归零</span></label>
+      <label class="visual-setting" for="odAdjustEnabled">Difficulty Adjust <input id="odAdjustEnabled" type="checkbox"><span>自定义 OD</span></label>
+      <label class="visual-setting" for="daOverrideOd">DA 覆盖 OD <input id="daOverrideOd" type="checkbox" checked><span>关闭则沿用谱面</span></label>
+      <label class="visual-setting" for="daOverrideHp">DA 覆盖 HP <input id="daOverrideHp" type="checkbox"><span>关闭则沿用谱面</span></label>
+      <div class="visual-setting"><label for="daHp">HP Drain</label><input id="daHp" type="range" min="0" max="10" step="0.1" value="5"><output id="daHpValue">5.0</output></div>
+      <label class="visual-setting" for="daExtended">DA 扩展范围 <input id="daExtended" type="checkbox"><span>OD −15～15 / HP 0～11</span></label>
+      <div class="visual-setting"><label for="rateSpeed">速度倍率</label><input id="rateSpeed" type="range" min="1.01" max="2" step="0.01" value="1.5"><output id="rateSpeedValue">1.50x</output></div>
+      <label class="visual-setting" for="ratePitch">DT / HT 调整音高 <input id="ratePitch" type="checkbox"><span>随速率改变</span></label>
+      <div class="visual-setting"><label for="odAdjust">判定严度 OD</label><input id="odAdjust" type="range" min="-15" max="15" step="0.1" value="5"><output id="odAdjustValue">5.0</output></div>
+      <label class="visual-setting mod-option" for="modClassic"><input id="modClassic" type="checkbox"> Classic <span>使用转谱的经典判定窗口</span></label>
+      <div class="visual-setting">Mod <span style="display:flex;gap:8px;flex-wrap:wrap"><label for="modEZ"><input id="modEZ" type="checkbox"> EZ</label><label for="modHT"><input id="modHT" type="checkbox"> HT</label><label for="modDaycore"><input id="modDaycore" type="checkbox"> Daycore</label><label for="modDT"><input id="modDT" type="checkbox"> DT</label><label for="modNC"><input id="modNC" type="checkbox"> NC</label><label for="modHR"><input id="modHR" type="checkbox"> HR</label><label for="modHidden"><input id="modHidden" type="checkbox"> Hidden</label><label for="modFadeIn"><input id="modFadeIn" type="checkbox"> Fade In</label><label for="modFlashlight"><input id="modFlashlight" type="checkbox"> Flashlight</label><label for="modCover"><input id="modCover" type="checkbox"> Cover</label><label for="modSuddenDeath"><input id="modSuddenDeath" type="checkbox"> Sudden Death</label><label for="modPerfect"><input id="modPerfect" type="checkbox"> Perfect</label><label for="modMirror"><input id="modMirror" type="checkbox"> Mirror</label><label for="modRandom"><input id="modRandom" type="checkbox"> Random</label><label for="modScoreV2"><input id="modScoreV2" type="checkbox"> ScoreV2</label><label for="modHoldOff"><input id="modHoldOff" type="checkbox"> Hold Off</label><label for="modNoRelease"><input id="modNoRelease" type="checkbox"> No Release</label><label for="modMuted"><input id="modMuted" type="checkbox"> Muted</label><label for="modCinema"><input id="modCinema" type="checkbox"> Cinema</label><label for="modInvert"><input id="modInvert" type="checkbox"> Invert</label><label for="modConstantSpeed"><input id="modConstantSpeed" type="checkbox"> Constant Speed</label></span></div>
+      <div class="visual-setting"><label for="coverCoverage">Cover 覆盖比例</label><input id="coverCoverage" type="range" min="20" max="80" step="10" value="50"><output id="coverCoverageValue">50%</output></div>
+      <label class="visual-setting" for="coverDirection">Cover 方向 <select id="coverDirection"><option value="top">沿滚动方向（来音端）</option><option value="bottom">逆滚动方向（判定端）</option></select></label>
+      <div class="visual-setting"><label for="comboScale">连击大小</label><input id="comboScale" type="range" min="0.6" max="2" step="0.1" value="1"><output id="comboScaleValue">1.0x</output></div>
+      <div class="visual-setting"><label for="comboY">连击位置</label><input id="comboY" type="range" min="120" max="680" step="1" value="236" aria-describedby="comboPlacementHint"><output id="comboYValue">236px</output></div>
+      <small class="position-hint" id="comboPlacementHint" hidden>连击数字已单独定位，请在「HUD 布局」中调整该组件的垂直位置。</small>
+      <small class="position-hint" id="healthPositionHint" hidden>竖条已占满轨道。调短血条后，可用「血条位置」上下移动。</small>
+      <div class="visual-setting"><label for="flashlightRadius">Flashlight 倍率</label><input id="flashlightRadius" type="range" min="0.5" max="3" step="0.1" value="1"><output id="flashlightRadiusValue">1.0x</output></div>
+      <label class="visual-setting" for="modRestartOnFail">失败后自动重开 <input id="modRestartOnFail" type="checkbox"><span>PF 默认开 / SD 默认关</span></label>
+      <div class="visual-setting"><label for="easyRetries">EZ 额外生命</label><input id="easyRetries" type="range" min="0" max="10" step="1" value="2"><output id="easyRetriesValue">2</output></div>
+      <div class="visual-setting"><label for="mutedCombo">Muted 完全静音连击</label><input id="mutedCombo" type="range" min="0" max="500" step="10" value="100"><output id="mutedComboValue">100</output></div>
+      <label class="visual-setting" for="mutedInverse">Muted 反向 <input id="mutedInverse" type="checkbox"><span>从静音逐渐恢复</span></label>
+      <label class="visual-setting" for="mutedHitsounds">Muted 影响音效 <input id="mutedHitsounds" type="checkbox" checked><span>跟随音乐衰减</span></label>
+      <label class="visual-setting" for="mutedMetronome">Muted 节拍器 <input id="mutedMetronome" type="checkbox" checked><span>以节拍辅助定位</span></label>
+      <label class="visual-setting" id="perfectRequireRow" for="perfectRequire" hidden><span>Perfect 要求</span><input id="perfectRequire" type="checkbox"><span>仅允许 MAX 判定</span></label>
+      <p style="margin:10px 0 0;color:var(--muted);font-size:11px">判定窗口按 osu!mania OD、速度和难度 Mod 计算，内部时间统一为 ms；F3/F4 调整下落速度，Esc 暂停/继续。</p>
+    </details>
+    <div class="site-footer"><span>MANIA PLAYER · v0.17.19 · 1K–18K · 独立项目</span><span><a href="https://osu.ppy.sh/wiki/en/Skinning" target="_blank" rel="noreferrer">Skinning 规范</a> · <a href="https://github.com/ppy/osu" target="_blank" rel="noreferrer">ppy/osu 参考</a> · <a href="README.md" target="_blank" rel="noreferrer">开源信息</a> · <a href="CODE_GUIDE.md" target="_blank" rel="noreferrer">代码导览</a></span></div>
+  </main>
+  <dialog id="pauseBox" class="hidden" aria-labelledby="pauseTitle">
+    <h2 id="pauseTitle">已暂停</h2>
+    <p id="practicePaused" hidden></p>
+    <div class="pause-actions">
+      <button id="resumeBtn" type="button" autofocus>继续游戏</button>
+      <button id="pauseSettingsBtn" type="button">演奏设置</button>
+      <button id="restartBtn" type="button">重新开始</button>
+      <button id="lastPracticeRound" type="button" hidden>继续并在本轮结束后结算</button>
+      <button id="finishPractice" type="button" hidden>结束练习并查看本轮</button>
+      <button id="menuBtn" type="button">返回选曲</button>
+    </div>
+  </dialog>
+  <button id="practiceStatus" type="button" hidden aria-label="暂停练习，查看当前轮次与结束选项"></button>
+  <dialog id="practiceDialog" aria-labelledby="practiceTitle">
+    <form id="practiceForm" novalidate>
+      <header>
+        <div><span class="eyebrow">PRACTICE</span><h2 id="practiceTitle">分段练习</h2></div>
+        <button type="button" id="practiceCancel" aria-label="关闭分段练习">×</button>
+      </header>
+      <p id="practiceSong"></p>
+      <div class="practice-tools">
+        <strong>音符密度</strong>
+        <button id="practiceDense" type="button">最密集的 10 秒</button>
+        <button id="practiceFull" type="button">全谱</button>
+      </div>
+      <div class="practice-chart" aria-hidden="true">
+        <div id="practiceBars"></div><div id="practiceBand"></div>
+      </div>
+      <div class="practice-scale"><span id="practiceMin"></span><span id="practiceMax"></span></div>
+      <div class="practice-bound">
+        <label for="practiceStart">A 起点</label>
+        <input id="practiceStartRange" type="range" step="1" aria-label="拖动选择起点">
+        <input id="practiceStart" type="text" autocomplete="off" spellcheck="false" maxlength="16" aria-describedby="practiceHelp">
+      </div>
+      <div class="practice-bound">
+        <label for="practiceEnd">B 终点</label>
+        <input id="practiceEndRange" type="range" step="1" aria-label="拖动选择终点">
+        <input id="practiceEnd" type="text" autocomplete="off" spellcheck="false" maxlength="16" aria-describedby="practiceHelp">
+      </div>
+      <p id="practiceHelp">拖动滑块，或输入秒数、分:秒.毫秒。跨边界的长条会完整保留。</p>
+      <output id="practiceSummary" aria-live="polite"></output>
+      <div class="practice-controls">
+        <label>播放速度<select id="practiceRate"></select></label>
+        <label>提前准备<select id="practiceLead">
+          <option value="500">0.5 秒</option><option value="1000">1 秒</option>
+          <option value="2000" selected>2 秒</option><option value="3000">3 秒</option>
+        </select></label>
+        <label class="practice-loop"><input id="practiceLoop" type="checkbox" checked>循环练习</label>
+      </div>
+      <footer><p>手动演奏，失误不中断<br>不记入成绩，不录制回放</p>
+        <button type="submit" class="primary" id="practiceGo">开始练习</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="settingsPreview" aria-labelledby="settingsTitle" aria-describedby="settingsSource settingsWarning">
+    <header>
+      <h2 id="settingsTitle">恢复演奏设置</h2>
+      <p id="settingsSource"></p>
+    </header>
+    <div id="settingsGroups" role="group" aria-label="选择要恢复的设置"></div>
+    <p id="settingsWarning">仅替换勾选的分组，备份中缺少的项将恢复默认。刷新后需重新载入谱面和皮肤。</p>
+    <footer>
+      <output id="settingsChanges" aria-live="polite"></output>
+      <button id="settingsCancel" type="button" autofocus>取消</button>
+      <button id="settingsApply" type="button" class="primary">恢复并刷新</button>
+    </footer>
+  </dialog>
+  <audio id="music"></audio>
+  <video id="pageBackgroundVideo" class="page-background-video" muted autoplay loop playsinline></video>
+  <script src="js/mania-rules.js?v=0.17.19"></script>
+  <script src="js/mania-hold.js?v=0.17.19"></script>
+  <script src="js/mania-scoring.js?v=0.17.19"></script>
+  <script src="js/mania-statistics.js?v=0.17.19"></script>
+  <script src="js/mania-skip.js?v=0.17.19"></script>
+  <script src="js/mania-difficulty.js?v=0.17.19"></script>
+  <script src="js/beatmap-io.js?v=0.17.19"></script>
+  <script src="js/mania-audio.js?v=0.17.19"></script>
+  <script src="js/mania-clock.js?v=0.17.19"></script>
+  <script src="js/mania-input.js?v=0.17.19"></script>
+  <script src="js/mania-skin.js?v=0.17.19"></script>
+  <script src="js/mania-autoplay.js?v=0.17.19"></script>
+  <script src="js/mania-replay.js?v=0.17.19"></script>
+  <script src="js/mania-replay-integrity.js?v=0.17.19"></script>
+  <script src="js/mania-score-vault.js?v=0.17.19"></script>
+  <script src="js/mania-multiplayer.js?v=0.17.19"></script>
+  <script src="js/mania-storyboard-gl.js?v=0.17.19"></script>
+  <script src="js/mania-storyboard.js?v=0.17.19"></script>
+  <script src="js/mania-mods.js?v=0.17.19"></script>
+  <script src="js/mania-hud.js?v=0.17.19"></script>
+  <script src="js/mania-layout-editor.js?v=0.17.19"></script>
+  <script src="js/mania-practice.js?v=0.17.19"></script>
+  <script src="js/mania-review.js?v=0.17.19"></script>
+  <script src="js/mania-settings.js?v=0.17.19"></script>
+  <script src="js/mania-workspace.js?v=0.17.19"></script>
+  <script src="js/rhythm4k.js?v=0.17.19"></script>
+
+</body></html>
+
+
+
+
+
+

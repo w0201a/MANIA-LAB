@@ -1,0 +1,467 @@
+/* MANIA LAB · GUI v2 — compact desktop workspace, focused playfield, usable touch UI. */
+:root{color-scheme:dark;--bg:#0b1015;--surface:#12191f;--raised:#19232b;--line:#29363f;--ink:#eaf0f3;--muted:#8a9ba6;--accent:#69e2cf;--accent-ink:#07251f;--warm:#ffbc7a;--danger:#ff917e;--radius:12px;font-family:"Segoe UI Variable","Segoe UI","Microsoft YaHei",sans-serif;font-synthesis:none}
+*{box-sizing:border-box}
+[hidden],.hidden{display:none!important}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font-size:13px;line-height:1.5}
+button,input,select,output{font:inherit}
+button,summary,a,input,select{-webkit-tap-highlight-color:transparent}
+button{appearance:none;border:1px solid var(--line);background:var(--raised);color:var(--ink);border-radius:7px;padding:9px 12px;min-height:37px;font-weight:600;cursor:pointer;transition:background .12s,border-color .12s,transform .12s}
+button:hover:not(:disabled){background:#26343d;border-color:#5b7482}
+@media(prefers-reduced-motion:no-preference){button:active:not(:disabled){transform:translateY(1px)}}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary,.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:750}
+button.primary:hover:not(:disabled){background:#91f0e1;border-color:#91f0e1}
+a{color:var(--muted);text-decoration:none}a:hover{color:var(--accent)}
+:where(button,input,select,summary,a,[contenteditable]):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+input:not([type=range]):not([type=checkbox]):not([type=file]),select{min-width:0;width:100%;background:#0d141a;border:1px solid #34434e;border-radius:6px;color:var(--ink);padding:8px 9px}
+input::placeholder{color:#82939f;font-size:11px}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;cursor:pointer}
+input[type=range]{appearance:none;width:100%;height:5px;border-radius:4px;background:#33434c;accent-color:var(--accent);cursor:pointer;margin:8px 0}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:17px;border-radius:3px;background:var(--accent);border:2px solid #0d342f}
+input[type=range]::-moz-range-thumb{width:10px;height:15px;border-radius:3px;background:var(--accent);border:2px solid #0d342f}
+input[type=range]:disabled{opacity:.4}
+summary{cursor:pointer;list-style:none;user-select:none}summary::-webkit-details-marker{display:none}
+summary::after{content:'+';float:right;color:var(--muted);font-family:monospace;font-size:16px;font-weight:400}
+details[open]>summary::after{content:'−'}
+kbd{font:10px "Cascadia Code",Consolas,monospace;border:1px solid #41535e;border-radius:4px;padding:1px 5px;color:#b6c8d2;background:#111c23}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+main{position:relative;z-index:3;width:min(1680px,100%);margin:0 auto;padding:0 24px 20px}
+.masthead{height:83px;display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-weight:800;font-size:15px;letter-spacing:.14em;line-height:1.25}
+.brand-mark{display:grid;grid-template-columns:1fr 1fr;align-items:center;font-size:25px;letter-spacing:-.14em;width:42px;height:42px;padding:0 9px 3px 6px;background:var(--accent);color:#0c2826;border-radius:10px;font-weight:900}
+.brand-mark span{transform:translateY(5px)}
+.brand small{display:block;font-size:8px;letter-spacing:.17em;color:var(--muted);margin-top:5px;font-weight:500}
+.workspace-state{display:flex;align-items:center;gap:9px;font-size:11px;color:#adbdc8}
+.workspace-state i{width:6px;height:6px;background:var(--accent);border-radius:50%;box-shadow:0 0 0 4px #69e2cf0c}
+.header-meta{display:flex;gap:18px;align-items:center;font:10px "Cascadia Code",Consolas,monospace;color:var(--muted);letter-spacing:.04em}
+.header-meta b{color:var(--ink);font-weight:500;background:var(--surface);padding:4px 7px;border:1px solid var(--line);border-radius:4px}
+.app-shell{display:grid;grid-template-columns:280px minmax(0,1fr) 280px;gap:26px;width:100%;align-items:start}
+.side-stack{min-width:0;display:flex;flex-direction:column;gap:14px}
+.side-panel{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.side-panel>summary{font-size:12px;font-weight:700;padding:15px 16px;border-bottom:1px solid transparent;letter-spacing:.02em}
+/* The panel clips outside outlines, including the entire ring when collapsed. */
+.side-panel>summary:focus-visible{outline-offset:-4px}
+.side-panel[open]>summary{border-bottom-color:var(--line)}
+.panel-body{padding:15px;min-width:0}
+.left-panel,.right-panel{max-height:calc(100dvh - 140px);overflow:auto;scrollbar-width:thin;scrollbar-color:#40515a transparent}
+.quick-load-button{order:-1;width:100%;display:flex;justify-content:space-between;align-items:center;min-height:43px;background:transparent;border:1px solid #49756f;color:var(--accent);font-size:12px;padding-inline:15px}
+.quick-load-button::after{content:'↗';font-size:17px;font-weight:400}
+.left-panel h2,.left-panel .panel-body>p{font-size:12px;color:var(--muted)}
+.left-panel .panel-body>button{width:100%;margin-top:9px}
+#startBtn{min-height:43px;font-size:13px;margin:13px 0 0}
+#previewBtn{background:transparent;font-size:11px;margin-top:6px}
+#fileInfo{margin:0 0 14px;padding:0;border:0;width:100%;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.map-card-title{font-size:16px;line-height:1.5;color:var(--ink);font-weight:700;letter-spacing:-.03em;margin-bottom:7px}
+.map-card-sub{font-size:10px;line-height:1.6;color:var(--muted)}
+.map-card-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:15px 0 12px;border-block:1px solid var(--line);gap:13px 8px;padding-block:12px}
+.map-card-stats span{display:flex;flex-direction:column;gap:3px;font-size:9px;color:var(--muted)}
+.map-card-stats b{font:600 14px "Cascadia Code",Consolas,monospace;color:var(--ink)}
+.map-card-stats span:first-child b{color:var(--warm)}
+.map-card-meta{font-size:9px;line-height:1.8;color:#879aa6}
+.map-card-warning,.map-card-notice{margin-top:10px;padding:9px 10px;font-size:10px;border-left:2px solid var(--warm);background:#ffbc7a08;color:var(--warm)}
+#difficulty{margin-block:5px;font-size:11px}
+.difficulty-sort{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;margin-block:8px;font-size:9px;color:var(--muted)}
+.difficulty-sort select,.difficulty-sort button{font-size:10px;padding:5px;min-height:29px}
+.utility-section{border-top:1px solid var(--line);margin-top:13px;padding-top:10px}
+.utility-section>summary{font-size:11px;color:#becad2;padding:3px 0}
+.utility-body{display:grid;gap:7px;padding-top:10px}
+.utility-body>button{width:100%;font-size:11px;min-height:34px;padding:7px 9px}
+.utility-body #replayStatus{margin:3px 0 0}
+.replay-status{font-size:10px;color:var(--muted);line-height:1.7;overflow-wrap:anywhere;min-height:0}
+.room-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;min-width:0}
+.room-controls input,.room-controls .replay-status{grid-column:1/-1}
+.room-controls button{font-size:10px;padding:6px;min-height:33px;min-width:0}
+.room-controls #roomReplayBtn{grid-column:1/-1}
+.mod-open{background:#ffbc7a0b;border-color:#67543e;color:var(--warm);text-align:left;padding-inline:13px;letter-spacing:.04em;margin-top:17px!important}
+.mod-open::after{content:'⌘';float:right;color:#d2a575}
+.play-column{min-width:0;display:flex;flex-direction:column;align-items:center;gap:14px}
+.stage-bar{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:42px;gap:12px}
+.stage-bar>div:first-child{min-width:0;display:flex;flex-direction:column;gap:2px}
+.eyebrow{font:9px "Cascadia Code",Consolas,monospace;letter-spacing:.14em;color:#8c9da6}
+.stage-bar strong{font-size:12px;font-weight:500;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-actions{display:flex;gap:5px;flex-shrink:0}.stage-actions button{font-size:10px;padding:5px 9px;min-height:30px;background:transparent}.stage-actions kbd{margin-left:4px}
+.title{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}
+.title h1{font-size:15px;letter-spacing:.01em;margin:0;font-weight:650}
+.title>div>p{margin:3px 0 0;font-size:9px;color:var(--muted)}
+.title #keySummary{font:10px "Cascadia Code",Consolas,monospace;color:var(--accent);margin:0;text-align:right;max-width:50%;overflow-wrap:anywhere}
+.play-controls{display:none}
+.board{position:relative;width:min(var(--playfield-width,460px),var(--idle-height-width,460px),100%);aspect-ratio:var(--playfield-ratio,.6842105263);background:#080e14b3;border:1px solid #30414a;border-radius:7px;overflow:hidden;isolation:isolate}
+.board canvas#game{display:block;width:100%;height:auto;touch-action:none}
+#menu.shell-menu{display:none}
+.keypad{width:min(var(--playfield-width,460px),var(--idle-height-width,460px),100%);display:grid;grid-template-columns:repeat(var(--key-count,4),minmax(0,1fr));gap:5px;touch-action:none}
+.keypad button{min-width:0;min-height:34px;padding:5px 1px;font:10px "Cascadia Code",Consolas,monospace;color:#acbfc9;background:#141f26;border-bottom:3px solid #3d6865;border-radius:4px;overflow:hidden}
+.keypad button.active{background:var(--accent);border-color:#b5fff3;color:#052923}
+.site-footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;color:#748792;font-size:9px;padding-top:10px;border-top:1px solid var(--line)}
+.site-footer>span:first-child{color:var(--accent);font:8px "Cascadia Code",Consolas,monospace;letter-spacing:.04em}
+.site-footer>span:nth-child(2){display:none}
+.welcome-stage{display:none;width:100%;align-self:stretch;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(135deg,#162329 0%,#0d151c 60%);min-height:550px;padding:38px 34px 0}
+.app-shell.empty .welcome-stage{display:block}
+.app-shell.empty .board,.app-shell.empty .title,.app-shell.empty .keypad{display:none}
+.welcome-stage>.eyebrow{color:var(--accent);font-size:9px}
+.welcome-stage h1{font-size:clamp(27px,3vw,43px);font-weight:650;line-height:1.45;letter-spacing:-.045em;margin:17px 0 14px}
+.welcome-stage>p{color:var(--muted);font-size:12px;line-height:1.9;max-width:340px}
+.welcome-lanes{height:115px;display:flex;gap:7px;width:202px;position:absolute;right:22px;top:175px;transform:rotate(-12deg);opacity:.32;pointer-events:none}
+.welcome-lanes>span{width:40px;height:150px;background:#1b3039;border:1px solid #36515c;position:relative;display:flex;align-items:end;justify-content:center;font:11px monospace;padding-bottom:8px;color:#9dadb5}
+.welcome-lanes i{height:7px;background:var(--accent);width:calc(100% - 6px);position:absolute;top:30px}.welcome-lanes>span:nth-child(2) i{top:60px;background:var(--warm)}.welcome-lanes>span:nth-child(3) i{top:15px}.welcome-lanes>span:nth-child(4) i{top:100px;background:var(--warm)}
+.welcome-actions{display:flex;flex-direction:column;align-items:start;gap:9px;position:relative;margin-top:38px;z-index:1}
+.welcome-actions button{min-width:190px;text-align:left;padding:12px 15px;font-size:12px}.welcome-actions button span{float:right;margin-left:20px}
+.welcome-actions button+button{background:transparent;color:#bdcbd2;border-color:transparent;font-size:11px;padding-left:0;min-height:30px}
+.welcome-stage>small{display:block;color:#7d929e;font-size:9px;margin-top:12px;position:relative}
+.welcome-capabilities{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #2b4048;padding:18px 0;margin-top:36px;font:9px "Cascadia Code",Consolas,monospace;color:#6b8f8f}
+.welcome-capabilities b{color:#b1c4cb;font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:10px;font-weight:500;margin-left:5px}
+.right-panel .shortcuts{margin:0;padding:0;border:0;background:none}
+.shortcuts>summary{font-size:11px;color:#b8c8d1;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.shortcut-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+.shortcut-grid label{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:10px;color:var(--muted);min-width:0}
+.shortcut-key{font:10px "Cascadia Code",Consolas,monospace;min-width:28px;min-height:28px;padding:4px 6px;border-radius:4px;color:var(--ink);text-align:center;border:1px solid #344650;background:#1c2b34}
+.shortcut-key.listening{border-color:var(--warm);color:var(--warm)}
+#resetKeysBtn,#resetVisualsBtn,#resetAllSettingsBtn{font-size:10px;padding:7px;margin-top:7px;width:100%;min-height:32px;background:transparent}
+#resetAllSettingsBtn{color:#c0a59a}
+.settings-group{border-top:1px solid var(--line);padding-top:12px;margin-top:13px}
+.settings-group>summary{font-size:11px;font-weight:650;color:#cdd8dd}
+.settings-group-body{padding-top:6px}
+.visual-setting{display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,1.2fr) 46px;align-items:center;gap:8px;font-size:10px;color:#9cafba;margin:12px 0;min-width:0}
+.visual-setting:has(input[type=checkbox]){grid-template-columns:minmax(0,1fr) 16px auto}
+.visual-setting:has(select){grid-template-columns:minmax(0,1fr) minmax(80px,1.1fr);gap:7px}
+.visual-setting select{font-size:10px;padding:5px 6px;min-height:30px}
+.visual-setting output{color:var(--ink);font:10px "Cascadia Code",Consolas,monospace;min-width:0;text-align:right;border-bottom:1px dotted #60737e;white-space:nowrap;cursor:text}
+.visual-setting input+span{font-size:9px;color:#7b939f;max-width:110px}
+.visual-setting>span{min-width:0}
+.visual-setting>input[type=range]{min-width:0}
+#comboScaleValue,#comboYValue{font-size:10px}
+.side-board{font-size:11px}.side-board ol{margin:0;padding-left:15px;color:var(--muted)}
+.side-board li{margin-bottom:12px;overflow-wrap:anywhere;font-size:10px}.side-board strong{display:block;color:var(--ink);font:17px "Cascadia Code",Consolas,monospace;margin-top:3px}.side-board li span{font-size:9px;line-height:1.6}
+/* Focus mode: board remains viewport-centred; controls are always reachable. */
+.app-shell.playing{grid-template-columns:minmax(0,1fr) minmax(0,var(--playfield-width,460px)) minmax(0,1fr);gap:20px}
+.app-shell.playing .left-stack{visibility:hidden;pointer-events:none}
+.app-shell.playing .play-column{grid-column:2;gap:10px}
+.app-shell.playing .right-stack{grid-column:3;width:min(280px,100%);justify-self:end}
+.app-shell.playing .board,.app-shell.playing .keypad{width:min(var(--playfield-width,460px),var(--playing-height-width,460px),100%)}
+.app-shell.playing .stage-bar{width:min(var(--playfield-width,460px),100%)}
+.app-shell.playing .title,.app-shell.playing .site-footer,.app-shell.playing .board-panel{display:none}
+.app-shell.playing .stage-bar strong{max-width:160px}
+/* Mod is a true modal, not a second settings page. */
+.mod-modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;background:#03090dba;backdrop-filter:blur(8px)}
+.mod-dialog{width:min(680px,100%);max-height:calc(100dvh - 48px);overflow:auto;background:#111b22;border:1px solid #3c5661;border-radius:14px;padding:24px;box-shadow:0 30px 100px #0008}
+.mod-dialog h2{font-size:22px;font-weight:650;margin:0 0 20px;letter-spacing:-.025em}
+.mod-body .mod-setting{display:block;margin:0}.mod-setting>span{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px!important}
+.mod-setting>span>label{display:flex;align-items:center;gap:7px;padding:10px 8px;min-height:40px;background:#17252d;border:1px solid #304651;border-radius:7px;color:#bbcbd4;font-size:11px}
+.mod-setting>span>label:has(input:checked){background:#69e2cf14;border-color:#69e2cf80;color:var(--accent)}
+.mod-setting label[data-mod-first='1']{margin-top:22px;position:relative}
+.mod-setting label[data-mod-first='1']::before{content:attr(data-mod-group);position:absolute;top:-22px;left:0;font-size:10px;color:#859ba7;white-space:nowrap}
+.mod-body>.visual-setting{grid-template-columns:minmax(0,1fr) minmax(100px,2fr) 50px;padding-top:8px}
+.mod-body>.visual-setting:has(input[type=checkbox]){grid-template-columns:minmax(0,1fr) 16px auto}
+.mod-extra-settings{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
+.mod-extra-settings h3{font-size:11px;font-weight:500;color:var(--muted);margin:0}
+.mod-extra-option{grid-template-columns:minmax(0,1fr) 16px auto}
+.mod-close{display:block;margin:20px 0 0 auto;min-width:110px;background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+/* Stage overlays / results. */
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;background:#0b141eee;z-index:4;padding:26px;text-align:center;overflow:auto}
+.overlay h2{font-size:28px;font-weight:650;letter-spacing:-.03em;margin:0}.overlay p{font-size:12px;color:var(--muted);margin:0}
+#skipBtn{position:absolute;right:12px;bottom:50px;z-index:5;border-color:#b88655;background:#1d211f;color:var(--warm);font:11px Consolas,monospace}
+.app-shell.result{display:block;width:min(960px,100%);margin:0 auto}
+.app-shell.result .side-stack,.app-shell.result .stage-bar,.app-shell.result .title,.app-shell.result .keypad,.app-shell.result .site-footer{display:none}
+.app-shell.result .play-column{width:100%}.app-shell.result .board{width:100%;aspect-ratio:auto;min-height:0;background:none;border:0;overflow:visible}
+.app-shell.result #game{display:none}
+#result{position:relative;inset:auto;width:100%;overflow:visible;background:#111b23f5;border:1px solid #354954;border-radius:14px;text-align:left;align-items:stretch;padding:32px;gap:18px}
+.result-heading small{font:10px Consolas,monospace;letter-spacing:.22em;color:var(--accent)}
+.result-heading h2{font-size:35px;margin:5px 0 0;letter-spacing:-.05em}
+.result-map-info{font-size:12px;color:var(--muted);line-height:1.8;overflow-wrap:anywhere}
+.result-top{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:14px}
+.result-top>div{padding:18px 20px;border:1px solid var(--line);border-radius:8px;background:#14212a}
+.result-top small,.result-grid small{display:block;color:var(--muted);font:9px Consolas,monospace;letter-spacing:.12em;margin-bottom:7px}
+.result-top b{font:650 44px "Cascadia Code",Consolas,monospace;letter-spacing:-.06em}
+#rGrade{font:750 58px "Segoe UI",sans-serif;text-align:center;color:var(--accent);border-color:#467e74;background:#69e2cf0a;display:grid;place-items:center;padding:10px}
+.result-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.result-grid>div{padding:13px 15px;border:1px solid var(--line);border-radius:7px;background:#132029;min-width:0}
+.result-grid b{font:650 24px "Cascadia Code",Consolas,monospace;letter-spacing:-.06em;color:#eef5f8;overflow-wrap:anywhere}
+.result-grid span{display:block;color:var(--muted);font-size:9px;margin-top:4px}
+.result-judgement-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+.result-judgement-grid b{font-size:23px}.result-judgement-grid>div:first-child b{color:var(--accent)}.result-judgement-grid>div:nth-child(2) b{color:var(--warm)}.result-judgement-grid>div:last-child b{color:var(--danger)}
+.result-timing-grid b{font-size:18px}
+.leaderboard{border-top:1px solid var(--line);padding-top:15px;font-size:10px;color:var(--muted)}.leaderboard h3{font-size:11px;font-weight:500;color:var(--ink);margin:0 0 8px}.leaderboard ol{margin:0;padding-left:18px}.leaderboard li{overflow-wrap:anywhere;line-height:1.8}
+.result-actions{display:flex;gap:12px;justify-content:end;border-top:1px solid var(--line);padding-top:18px}.result-actions button{min-width:150px;min-height:42px}.result-actions #againBtn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#pageBackgroundLayer{position:fixed;inset:0;z-index:0;background-position:center;background-size:cover;pointer-events:none}
+#pageBackgroundVideo{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;opacity:0}
+#pageBackgroundVideo.active{opacity:1}
+#storyboardLayer{position:fixed;inset:0;z-index:1;pointer-events:none}
+body.storyboard-replaces-background #pageBackgroundLayer{opacity:0}
+@media(min-width:1500px){.app-shell{grid-template-columns:300px minmax(0,1fr) 300px;gap:34px}.app-shell.playing{grid-template-columns:minmax(0,1fr) minmax(0,var(--playfield-width,460px)) minmax(0,1fr)}.welcome-stage{padding-inline:44px;min-height:610px}.welcome-actions{margin-top:60px}}
+@media(max-width:1199px) and (min-width:901px){main{padding-inline:16px}.app-shell{grid-template-columns:240px minmax(0,1fr) 240px;gap:14px}.panel-body{padding:12px}.welcome-stage{padding:26px 20px}.welcome-stage h1{font-size:30px}.welcome-lanes{right:-70px}.header-meta>span{display:none}.stage-actions kbd{display:none}.app-shell.playing{grid-template-columns:minmax(0,1fr) minmax(0,var(--playfield-width,460px)) minmax(0,1fr);gap:14px}.app-shell.playing .right-stack{width:100%}.stage-bar strong{max-width:130px}.visual-setting{gap:5px}}
+@media(max-width:900px){main{padding:0 16px 20px}.masthead{height:70px;margin-bottom:16px}.brand{font-size:13px}.header-meta>span{display:none}.app-shell{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.play-column{grid-column:1/-1;grid-row:1}.left-stack{grid-column:1;grid-row:2}.right-stack{grid-column:2;grid-row:2}.left-panel,.right-panel{max-height:none}.app-shell.empty .welcome-stage{min-height:380px;padding:28px}.welcome-stage h1{font-size:34px}.welcome-stage>p{max-width:390px}.welcome-lanes{right:40px;top:100px;opacity:.45}.welcome-actions{margin-top:24px}.welcome-capabilities{margin-top:25px}.app-shell.empty .stage-bar{display:none}.app-shell.empty .left-stack{grid-column:1;grid-row:2}.app-shell.empty .right-stack{grid-column:2;grid-row:2}.app-shell.playing{display:flex;flex-direction:column;align-items:center}.app-shell.playing .left-stack{display:none}.app-shell.playing .play-column{width:100%}.app-shell.playing .right-stack{width:100%;max-width:600px;display:block;align-self:center}.app-shell.playing .stage-bar{width:min(var(--playfield-width,460px),100%)}.app-shell.playing .board,.app-shell.playing .keypad{width:min(var(--playfield-width,460px),var(--playing-height-width,460px),100%)}.app-shell.playing .right-panel{width:100%}.stage-bar{max-width:600px}.board,.keypad{width:min(460px,var(--idle-height-width,460px),100%)}.title{max-width:600px}.site-footer{max-width:600px}.mod-setting>span{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:600px){main{padding:0 12px 18px}.masthead{height:68px;gap:10px;margin-bottom:12px}.brand{font-size:12px;gap:8px;letter-spacing:.09em}.brand-mark{width:34px;height:34px;font-size:23px;padding-left:3px;padding-right:7px}.brand small{font-size:6px;letter-spacing:.12em}.workspace-state{font-size:9px;gap:6px}.header-meta{font-size:8px}.header-meta b{padding:3px 5px}.app-shell{display:flex;flex-direction:column;gap:14px}.play-column{width:100%;order:0}.left-stack{width:100%;order:1}.right-stack{width:100%;order:2}.welcome-stage{min-height:440px!important;padding:26px 23px!important}.welcome-stage h1{font-size:32px}.welcome-stage>p{font-size:11px;position:relative;z-index:1}.welcome-lanes{right:-35px;top:130px;opacity:.23}.welcome-actions{margin-top:30px}.welcome-capabilities{gap:5px;font-size:8px}.welcome-capabilities b{font-size:9px;margin-left:2px}.welcome-stage>small{font-size:8px}.stage-bar strong{max-width:130px!important;font-size:11px}.stage-actions button{font-size:10px;min-height:32px;padding:5px 8px}.stage-actions kbd{display:none}.title h1{font-size:13px}.title>div>p{font-size:8px}.board,.keypad{width:min(100%,var(--idle-height-width,400px))}.app-shell.playing .board,.app-shell.playing .keypad{width:min(100%,var(--playing-height-width,400px))}.app-shell.playing .right-stack{width:100%}.keypad button{min-height:32px;font-size:9px}.stage-bar>.eyebrow{font-size:8px}.panel-body{padding:16px}.side-panel>summary{padding:14px 16px}.visual-setting{grid-template-columns:minmax(0,1fr) minmax(90px,1.4fr) 48px;font-size:11px}.visual-setting:has(input[type=checkbox]){grid-template-columns:minmax(0,1fr) 16px auto}.side-panel>summary{font-size:12px}.mod-modal{padding:12px}.mod-dialog{padding:20px 16px;max-height:calc(100dvh - 24px)}.mod-dialog h2{font-size:21px}.mod-setting>span{grid-template-columns:repeat(3,minmax(0,1fr))!important}.mod-setting>span>label{font-size:10px;padding:8px 5px;gap:4px}.mod-body>.visual-setting{font-size:10px;gap:5px}.mod-body>.visual-setting>span{font-size:9px}.result-heading h2{font-size:29px}#result{padding:20px 14px;gap:14px}.result-top{grid-template-columns:minmax(0,1fr) 90px;gap:8px}.result-top>div{padding:13px}.result-top b{font-size:32px}#rGrade{font-size:43px}.result-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.result-grid>div{padding:11px}.result-grid b{font-size:21px}.result-judgement-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.result-timing-grid b{font-size:16px}.result-actions{gap:8px}.result-actions button{min-width:0;flex:1;font-size:12px}.site-footer{font-size:8px;line-height:1.8}.app-shell.empty .site-footer{border:0;margin-top:0;padding-top:0}}
+@media(max-width:360px){.header-meta{display:none}.welcome-stage h1{font-size:29px}.welcome-stage{padding:22px 18px!important}.welcome-actions button{font-size:11px}.stage-bar{gap:5px}.stage-bar strong{max-width:105px!important}.stage-actions{gap:3px}.stage-actions button{padding-inline:6px}.mod-setting>span{grid-template-columns:repeat(2,minmax(0,1fr))!important}.visual-setting{grid-template-columns:minmax(0,1fr) minmax(70px,1.2fr) 42px;gap:5px}.welcome-capabilities{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+/* Refinements after screenshot review: prioritise active settings over shortcut metadata. */
+.visual-setting{font-size:11px}
+.settings-group>summary,.shortcuts>summary{font-size:12px}
+.shortcut-grid label{font-size:11px}
+.shortcuts{border-top:1px solid var(--line)!important;padding-top:13px!important;margin-top:13px!important}
+.shortcuts>summary{border:0;padding-bottom:0}
+.mod-setting label[data-mod-first='1']{margin-top:0}
+.mod-setting label[data-mod-first='1']::before{display:none}
+.mod-setting>span>label{min-height:43px}
+.welcome-stage .welcome-lanes{opacity:.5}
+@media(max-width:600px){.welcome-stage .welcome-lanes{opacity:.23}}
+.integrity-note{font-size:10px;line-height:1.7;color:var(--warm);border-left:2px solid #a98554;padding-left:8px;margin-top:5px}
+.mod-body .mod-setting{font-size:0}
+.mod-body .mod-setting>span{font-size:11px}
+
+.stage-ready{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:18px;padding:28px;background:linear-gradient(150deg,#14242ded,#0b1319f5)}
+.app-shell.idle.has-map .stage-ready{display:flex}
+.stage-ready>strong{font:700 84px "Cascadia Code",Consolas,monospace;letter-spacing:-.08em;color:var(--accent);line-height:1.1}
+.stage-ready>p{max-width:100%;overflow-wrap:anywhere;color:#b3c3cc;font-size:12px;margin:0;line-height:1.8}
+.stage-ready button{min-width:170px;padding:11px 20px}.stage-ready>small{font-size:9px;color:var(--muted);margin-top:6px}
+#pageBackgroundVideo.active{opacity:calc(1 - var(--bg-dim,.7))}
+@media(max-width:600px){.stage-ready{gap:13px;padding:18px}.stage-ready>strong{font-size:60px}.stage-ready>p{font-size:10px}.stage-ready button{font-size:11px;min-width:140px}}
+/* Focused gameplay uses the viewport, not a dashboard card. Stage height follows
+   the viewport; its logical width follows columns, with an explicit user scale. */
+body:has(.app-shell.playing){overflow:hidden}
+body:has(.app-shell.playing) main{max-width:none;padding:0 12px;height:100dvh}
+body:has(.app-shell.playing) .masthead{display:none}
+.app-shell.playing{display:block;position:relative;margin:0;height:100dvh;width:100%}
+.app-shell.playing .left-stack{display:none}
+.app-shell.playing .play-column{position:absolute;left:50%;top:8px;transform:translateX(-50%);width:var(--stage-live-width,520px);height:calc(100dvh - 16px);gap:6px;display:flex;align-items:center}
+.app-shell.playing .stage-bar{width:100%;min-height:32px;height:32px;flex-shrink:0}
+.app-shell.playing .stage-bar .eyebrow{display:none}
+.app-shell.playing .stage-bar strong{max-width:calc(var(--stage-live-width,520px) - 250px)}
+.app-shell.playing .board{width:100%;max-width:none;flex:0 0 auto;border-radius:3px}
+.app-shell.playing .keypad{width:100%;flex-shrink:0;gap:5px}
+.app-shell.playing .keypad button{min-height:32px}
+.app-shell.playing .right-stack{position:absolute;right:0;top:8px;width:280px;max-width:calc((100% - var(--stage-live-width,520px))/2 - 14px);max-height:calc(100dvh - 16px);display:flex;z-index:8}
+.app-shell.playing .right-panel{max-height:calc(100dvh - 16px);background:#111b23f5;overflow:auto;scroll-padding-top:54px}
+.app-shell.playing .right-panel>summary{position:sticky;top:0;background:#111b23;z-index:2}
+:fullscreen{background:var(--bg);width:100%;height:100%;overflow:auto}
+.skip-settings{border-color:#42635f}.skip-settings>summary{color:var(--accent)}
+.skip-status{font-size:10px;line-height:1.8;color:var(--warm);padding:8px 9px;margin:6px 0 10px;background:#263023;border-radius:5px}
+#skipBtn{right:12px;bottom:30px;min-height:39px;padding:8px 16px;font-size:12px;border-color:var(--warm);color:var(--warm);background:#17201ef2}
+@media(max-width:1100px){.app-shell.playing .right-stack{position:fixed;right:10px;width:265px;max-width:calc(100vw - 20px)}.app-shell.playing .right-panel:not([open]){width:112px;align-self:flex-end;margin-left:auto}.app-shell.playing .right-stack{pointer-events:none}.app-shell.playing .right-panel{pointer-events:auto}.app-shell.playing .right-panel>summary{padding:9px 11px}.app-shell.playing .stage-bar{padding-right:0}.app-shell.playing .right-panel:not([open]){margin-top:42px}}
+@media(max-width:600px){body:has(.app-shell.playing) main{padding:0 6px}.app-shell.playing .play-column{top:4px;height:calc(100dvh - 8px)}.app-shell.playing .stage-bar strong{max-width:100px!important}.app-shell.playing .stage-actions button{padding:4px 5px;font-size:9px}.app-shell.playing .stage-actions{gap:3px}.app-shell.playing .stage-bar{height:30px;min-height:30px}.app-shell.playing .keypad button{min-height:30px}.app-shell.playing .right-panel:not([open]){width:88px;margin-top:39px}.app-shell.playing .right-panel>summary{font-size:10px}.app-shell.playing .right-panel:not([open]){opacity:.7}}
+body:has(#pauseBox[open]) #skipBtn{display:none!important}
+/* Native layer order: background/video, ruleset, storyboard Overlay, HUD, menus. */
+main{z-index:auto}
+.masthead,.side-stack,.stage-bar,.site-footer{position:relative;z-index:20}
+.board{isolation:auto}
+.board #game{position:relative;z-index:2}
+#storyboardLayer{z-index:1}
+#storyboardOverlayLayer{position:fixed;inset:0;z-index:4;pointer-events:none;display:none}
+#gameHudLayer{position:fixed;z-index:5;pointer-events:none;display:none}
+body:has(.app-shell.playing) #storyboardOverlayLayer,body:has(.app-shell.playing) #gameHudLayer{display:block}
+#result,.stage-ready{z-index:12}
+#skipBtn{z-index:14}
+.mod-modal{z-index:100}
+
+/* Avoid a transformed parent stacking-context trapping the toolbar under Overlay. */
+.app-shell.playing .play-column{left:calc(50% - var(--stage-live-width,520px)/2);transform:none}
+.app-shell.playing .stage-bar{z-index:20;position:relative;background:#0b1015cc;border-radius:5px}
+
+/* UI refactor: create breathing room between the workspace regions and keep
+   the settings column navigable instead of presenting one long dense form. */
+.app-shell{grid-template-columns:minmax(280px,300px) minmax(0,1fr) minmax(300px,320px);gap:28px}
+.side-stack{gap:18px}
+.side-panel{border-radius:14px;box-shadow:0 12px 34px #00000018}
+.side-panel>summary{min-height:48px;padding:16px 18px;font-size:13px}
+.panel-body{padding:18px}
+.settings-group{margin:14px 0 0;border:1px solid #30434d;border-radius:10px;background:#0e171d;overflow:hidden;padding:0}
+.settings-group>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:12px 14px;background:#132028;color:#d7e3e8;font-size:12px;font-weight:650}
+.settings-group>summary::after{float:none;margin-left:auto;font-size:16px}
+.settings-group[open]>summary{border-bottom:1px solid #2a3b44}
+.settings-group-body{padding:4px 14px 14px;background:#0d151b}
+.settings-group-body>.visual-setting{margin:14px 0 0}
+.settings-group-body>.visual-setting:first-child{margin-top:10px}
+.visual-setting{grid-template-columns:minmax(0,1fr) minmax(72px,1.15fr) 54px;gap:10px;margin:14px 0;line-height:1.45}
+.visual-setting output{font-size:10px}
+.utility-section{margin-top:16px;padding-top:14px}
+.utility-section>summary{padding:4px 0;font-size:12px}
+
+@media(min-width:1500px){
+  .app-shell{grid-template-columns:320px minmax(0,1fr) 320px;gap:32px}
+}
+
+@media(max-width:1199px) and (min-width:901px){
+  .app-shell{grid-template-columns:260px minmax(0,1fr) 300px;gap:18px}
+  .panel-body{padding:16px}
+}
+
+@media(max-width:900px){
+  /* A single readable accordion column is easier to scan than two narrow
+     sidebars beside one another. Gameplay keeps its dedicated focus layout. */
+  .app-shell:not(.playing):not(.result){display:flex;flex-direction:column;align-items:stretch;gap:16px}
+  .app-shell:not(.playing):not(.result) .play-column{order:0;width:100%}
+  .app-shell:not(.playing):not(.result) .left-stack{order:1;width:100%}
+  .app-shell:not(.playing):not(.result) .right-stack{order:2;width:100%}
+  .app-shell:not(.playing):not(.result) .left-panel,
+  .app-shell:not(.playing):not(.result) .right-panel{max-height:none}
+  .app-shell:not(.playing):not(.result) .side-panel>summary{padding-inline:18px}
+}
+
+@media(max-width:600px){
+  .app-shell:not(.playing):not(.result){gap:14px}
+  .panel-body{padding:14px}
+  .settings-group{margin-top:12px}
+  .settings-group>summary{min-height:42px;padding:11px 12px}
+  .settings-group-body{padding:3px 12px 12px}
+  .visual-setting{grid-template-columns:minmax(0,1fr) 54px;gap:7px 9px;margin:15px 0;font-size:11px}
+  .visual-setting>input[type=range]{grid-column:1/-1;grid-row:2;margin-top:1px}
+  .visual-setting>output{grid-column:2;grid-row:1}
+  .visual-setting:has(input[type=checkbox]){grid-template-columns:minmax(0,1fr) 18px}
+  .visual-setting:has(input[type=checkbox])>span{grid-column:1/-1;font-size:10px;line-height:1.5}
+  .visual-setting:has(select){grid-template-columns:minmax(0,1fr) minmax(110px,1fr)}
+}
+
+/* User-controlled storyboards are independent from video and gameplay. */
+body.storyboard-disabled #storyboardLayer,body.storyboard-disabled #storyboardOverlayLayer{display:none!important}
+#storyboardSettings>summary{color:var(--accent)}
+
+body.minimal-skin .app-shell.playing .board{background:#000;border-color:transparent}
+@media(min-width:901px){body.minimal-skin .app-shell.playing .keypad{visibility:hidden}}
+
+/* 4K focused stage: independent height and vertical placement; in-field receptors. */
+.app-shell.playing .play-column{top:var(--stage-top,8px)}
+body.minimal-skin .app-shell.playing .board{border-inline:1px solid #252525;background:#000}
+.app-shell.playing .right-panel:not([open]){width:106px;margin-left:auto;opacity:.75}
+.app-shell.playing .right-panel:not([open]) summary{padding:9px 11px;font-size:11px}
+.app-shell.playing .stage-bar strong{font-size:10px;color:#a0abb0;font-weight:400}
+.app-shell.playing .stage-actions button{background:#0c1118aa;border-color:#25313b;color:#9da8af;font-weight:500}
+@media(max-width:600px){.app-shell.playing .play-column{top:var(--stage-top,4px)}}
+
+.auto-transport{margin:12px 0;padding:11px 0;border-top:1px solid var(--line)}
+.auto-transport>p{font:10px Consolas,monospace;color:var(--accent);margin:0 0 9px;line-height:1.7}
+.auto-transport>div{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:5px}
+.auto-transport button{min-width:0;padding:7px 3px;font-size:10px}
+.auto-transport>small{display:block;color:var(--muted);font-size:9px;line-height:1.7;margin-top:8px}
+/* Maximum-height gameplay: no toolbar row or invisible desktop keypad reservation. */
+.app-shell.playing .stage-bar{display:none}
+.app-shell.playing .play-column{height:var(--stage-live-height,calc(100dvh - 8px));gap:0}
+.app-shell.playing .board{border:0;width:100%;height:auto;max-height:none}
+.app-shell.playing .floating-hud-control{position:absolute;z-index:24;white-space:nowrap;max-width:45%;font-size:10px;min-height:25px;padding:4px 6px;overflow:hidden;text-overflow:ellipsis}
+.floating-hud-control{display:none}
+.app-shell.playing #stageLabel.floating-hud-control{display:block;min-height:20px;color:#afbbc2;background:#0b101599;border-radius:3px;font-size:9px;font-weight:400;pointer-events:none}
+.app-shell.playing .floating-hud-control:not(#stageLabel){display:block;background:#0b1015b0;border:1px solid #2b3842;color:#bac6ce;border-radius:4px}
+.app-shell.playing .floating-hud-control kbd{display:none}
+.app-shell.playing .right-stack{z-index:35}
+.hud-settings .settings-group-body>button{width:100%;margin-top:8px;font-size:11px}
+.hud-settings .settings-group-body>small{display:block;font-size:9px;color:var(--muted);line-height:1.7;margin-top:9px}
+.hud-source{font-size:10px;color:var(--warm);line-height:1.7;overflow-wrap:anywhere}
+@media(min-width:901px){.app-shell.playing .keypad{display:none!important}}
+@media(max-width:900px){.app-shell.playing .keypad{visibility:visible;width:100%;margin-top:3px}.app-shell.playing .keypad button{min-height:32px}}
+@media(max-width:600px){.app-shell.playing .floating-hud-control{font-size:8px;padding:3px 4px;min-height:22px}.app-shell.playing #stageLabel.floating-hud-control{font-size:8px;max-width:37%}.app-shell.playing .right-panel:not([open]){margin-top:32px}}
+
+/* Cinema is an automated background viewer, not Auto with a hidden score. */
+body.cinema-mode .app-shell.playing .board,body.cinema-mode .app-shell.playing .keypad,body.cinema-mode #gameHudLayer{visibility:hidden!important}
+body.cinema-mode .floating-hud-control{opacity:0!important;pointer-events:none}
+body.cinema-mode .app-shell.playing .play-column:hover .floating-hud-control{opacity:1!important;pointer-events:auto}
+body.cinema-mode.storyboard-disabled #storyboardLayer,body.cinema-mode.storyboard-disabled #storyboardOverlayLayer{display:block!important}
+body.cinema-mode #pageBackgroundVideo.active{opacity:1}
+
+.mod-multiplier-panel{border:1px solid #3d554e;border-radius:8px;padding:14px;margin-top:22px;background:#0d171b}
+.mod-multiplier-panel h3{font-size:13px;margin:0 0 8px;color:var(--accent)}
+.mod-multiplier-panel p{font:11px Consolas,monospace;line-height:1.9;margin:6px 0;color:#bdccd3;overflow-wrap:anywhere}
+.mod-multiplier-panel p+ p{color:var(--warm)}
+.mod-multiplier-panel>small{font-size:10px;color:var(--muted);line-height:1.7;display:block;margin-top:10px}
+.mod-factor{margin-left:auto;font:9px Consolas,monospace;opacity:.75;white-space:nowrap}
+.mod-setting>span>label{flex-wrap:wrap}
+
+.mod-guide{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}.mod-guide>summary{font-size:11px;color:var(--muted)}.mod-guide p{font-size:10px;line-height:1.8;color:#a7b9c3;margin:7px 0}.mod-guide p:last-child{color:var(--warm)}
+
+.app-shell.playing .play-column{left:calc(50% - var(--stage-live-width,520px)/2 + var(--stage-shift-x,0px))}
+#trackFillRow{display:block}#trackFill{width:100%;font-size:11px;color:var(--accent)}
+.result-outcome{margin:0;font:12px Consolas,monospace;line-height:1.8;color:var(--accent)}
+#result.failed{border-color:#b95c52;background:#211519f5}
+#result.failed .result-heading h2,#result.failed .result-heading small,#result.failed .result-outcome{color:#ff9a87}
+#result.failed #rGrade{background:#54231e;border-color:#b96054;color:#ffc3b6}
+#result[data-outcome=incomplete] .result-outcome{color:var(--warm)}
+
+/* HUD is a screen layer; the stage is only one independently positioned area. */
+body:has(.app-shell.playing)>.floating-hud-control{display:block;position:fixed;z-index:24;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#bac6ce;background:#0b1015b0;border:1px solid #2b3842;border-radius:4px;font-size:10px;min-height:25px;padding:4px 6px}
+body:has(.app-shell.playing)>#stageLabel.floating-hud-control{font-size:10px;font-weight:400;max-width:35vw;pointer-events:none;background:#0b101580;border:0}
+body:not(:has(.app-shell.playing))>.floating-hud-control{display:none!important}
+body.cinema-mode>.floating-hud-control{opacity:0!important;pointer-events:none}
+body.cinema-mode>button.floating-hud-control:focus-visible{opacity:1!important;pointer-events:auto}
+@media(max-width:600px){body:has(.app-shell.playing)>.floating-hud-control{font-size:8px;padding:3px 4px;min-height:22px}}
+
+/* Transparent stage backgrounds never attenuate notes or HUD. */
+body:not(.cinema-mode) .app-shell.playing .board,body.minimal-skin .app-shell.playing .board{background:transparent!important;box-shadow:none}
+/* A collapsed settings panel must not intercept the floating gameplay controls. */
+.app-shell.playing .right-stack{position:fixed;right:12px;top:50%;transform:translateY(-50%);width:280px;max-width:calc(100vw - 24px);pointer-events:none;max-height:calc(100dvh - 24px)}
+.app-shell.playing .right-panel{pointer-events:auto}
+.app-shell.playing .right-stack:has(.right-panel[open]){top:12px;transform:none}
+.app-shell.playing .right-panel:not([open]){margin-top:0}
+
+/* Remove the old higher-specificity minimal-skin frame: track margins must be transparent. */
+body.minimal-skin .app-shell.playing .board,.app-shell.playing .board{border:0!important;outline:none;box-shadow:none}
+
+.open-layout-editor{width:100%;font-size:12px;text-align:left;color:var(--accent);border-color:#42665f}
+.layout-editor{position:fixed;inset:0;z-index:80;pointer-events:none;color:#eaf0f3}
+.layout-editor-toolbar{position:absolute;top:0;left:0;right:0;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 18px;background:#12222af2;border-bottom:1px solid #3d6372;pointer-events:auto;z-index:3}
+.layout-editor-toolbar b{font-size:14px}.layout-editor-toolbar small{display:block;font-size:10px;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#94aeb8}.layout-editor-toolbar nav{display:flex;gap:7px}.layout-editor-toolbar button{min-height:32px;font-size:11px}
+#layoutExit{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#layoutInspector{position:absolute;right:10px;top:66px;bottom:86px;width:290px;padding:15px;background:#101e26f0;border:1px solid #375360;border-radius:9px;overflow:auto;pointer-events:auto;z-index:3;scrollbar-width:thin}
+#layoutInspector h2{margin:0;font-size:14px;font-weight:650}#layoutInspector>p{font-size:10px;color:#9bb0bc;line-height:1.8}#layoutInspector .hud-settings{margin-top:8px}#layoutInspector #hudComponent{font-size:11px}
+#layoutComponentList{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:9px}#layoutComponentList button{font-size:9px;min-height:28px;padding:5px;text-align:left}#layoutComponentList button.selected{border-color:#70e5ce;color:#70e5ce}
+.layout-editor-footer{position:absolute;bottom:0;left:0;right:0;min-height:72px;padding:10px 18px;background:#12222af2;border-top:1px solid #3d6372;pointer-events:auto;z-index:3;display:grid;grid-template-columns:150px minmax(100px,1fr);gap:8px;align-items:center}
+.layout-editor-footer label{display:flex;align-items:center;gap:12px;font-size:11px}.layout-editor-footer small{grid-column:1/-1;font-size:10px;color:#8ea6b3}#layoutStatus{font-size:11px;color:var(--accent)}
+.hud-blueprint{position:absolute;min-width:0;min-height:0;background:transparent;border:1px solid transparent;border-radius:1px;padding:0;pointer-events:auto;cursor:move;z-index:1;touch-action:none}
+.hud-blueprint:hover{border-color:#fcacda!important;background:#ef76b30b!important}.hud-blueprint.selected{border-color:#ef76b3;background:#ef76b30b;z-index:2}.hud-blueprint>span{position:absolute;top:-18px;left:0;background:#642f4b;color:#ffe2f1;font:9px "Segoe UI",sans-serif;padding:1px 4px;white-space:nowrap;display:none;pointer-events:none}.hud-blueprint:hover>span,.hud-blueprint.selected>span{display:block}.blueprint-resize{position:absolute;bottom:-4px;right:-4px;width:8px;height:8px;background:#ef76b3;cursor:nwse-resize;display:none}.hud-blueprint.selected>.blueprint-resize{display:block}.hud-blueprint.component-hidden{border-style:dashed;opacity:.5}
+body.layout-editing .app-shell.playing .side-stack{visibility:hidden;pointer-events:none}
+body.layout-editing>.floating-hud-control{pointer-events:none!important}
+@media(max-width:800px){.layout-editor-toolbar{padding:7px 9px;gap:7px}.layout-editor-toolbar b{font-size:12px}.layout-editor-toolbar small{max-width:32vw}.layout-editor-toolbar nav{gap:3px}.layout-editor-toolbar button{font-size:9px;padding:5px;min-height:28px}#layoutInspector{width:230px;right:6px;top:65px;opacity:.96}.layout-editor-footer{padding:8px 10px;grid-template-columns:100px 1fr}.layout-editor-footer small{font-size:8px}}
+
+body.layout-editing .app-shell.playing .play-column{left:calc(var(--editor-preview-width)/2 - var(--stage-live-width,520px)/2 + var(--stage-shift-x,0px));top:calc(var(--editor-preview-top) + var(--stage-top,0px))}
+body.layout-editing #pageBackgroundLayer,body.layout-editing #pageBackgroundVideo{inset:auto;left:var(--editor-preview-left);top:var(--editor-preview-top);width:var(--editor-preview-width);height:var(--editor-preview-height)}
+#layoutProps{font-size:10px}
+@media(max-width:799px){#layoutInspector{display:none}.layout-editor.inspector-open #layoutInspector{display:block}.layout-editor-toolbar small{display:none}.layout-editor-toolbar nav{flex-wrap:wrap}.layout-editor-toolbar b{font-size:10px}}
+
+/* Keep the control layer usable when Windows High Contrast / forced colors is on. */
+@media (forced-colors: active){
+  body{background:Canvas;color:CanvasText}
+  .stage-ready{background:Canvas}
+  .app-shell.playing .right-panel:not([open]){opacity:1}
+  button.primary:enabled,button.primary:enabled:hover,#resumeBtn,.result-actions #againBtn,#layoutExit,.keypad button.active,.shortcut-key.listening,#layoutComponentList button.selected{border-color:Highlight;background:Highlight;color:HighlightText}
+  button:disabled,input[type=range]:disabled{opacity:1;border-color:GrayText;background:ButtonFace;color:GrayText}
+  :where(button,input,select,summary,a,[contenteditable]):focus-visible{outline-color:Highlight}
+  /* Restore the range track even when forced colors discards CSS gradients. */
+  input[type=range]{background:transparent}
+  input[type=range]::-webkit-slider-runnable-track{height:5px;background:ButtonText}
+  input[type=range]::-webkit-slider-thumb{margin-top:-6px;background:Highlight;border-color:ButtonFace}
+  input[type=range]::-moz-range-track{height:5px;background:ButtonText}
+  input[type=range]::-moz-range-thumb{background:Highlight;border-color:ButtonFace}
+  #practiceForm #practiceBars i{background:CanvasText}
+  #practiceForm #practiceBand{background:transparent;border-color:Highlight;border-block:2px solid Highlight}
+  /* Invisible hit targets would otherwise get a ButtonText border over every HUD item. */
+  #layoutBlueprints .hud-blueprint{forced-color-adjust:none;background:transparent!important;border-color:transparent}
+  #layoutBlueprints .hud-blueprint:is(.selected,:hover,:focus-visible){border-color:Highlight!important;opacity:1}
+  #layoutBlueprints .hud-blueprint>span{background:Highlight;color:HighlightText}
+  #layoutBlueprints .hud-blueprint:focus-visible>span{display:block}
+  #layoutBlueprints .blueprint-resize{background:Highlight;border:1px solid HighlightText}
+}
+
+/* Song-select pass: a compact arcade selection surface inspired by rhythm-game menus. */
+:root{--select-pink:#f07ac1;--select-violet:#8f7dff;--select-cyan:#70e4dc}
+.app-shell.idle .play-column{gap:10px}
+.app-shell.idle .stage-ready{align-items:stretch;justify-content:flex-start;text-align:left;gap:0;padding:30px 32px 22px;min-height:500px;background:
+  radial-gradient(circle at 83% 18%,#9d6aff22 0 16%,transparent 37%),
+  linear-gradient(135deg,#171722f7 0%,#11151ff4 55%,#10151cf8 100%);border-color:#3a354c;box-shadow:inset 0 1px #ffffff08}
+.app-shell.idle .stage-ready::before{content:'';position:absolute;inset:auto -10% 21% 38%;height:1px;background:linear-gradient(90deg,transparent,var(--select-pink),transparent);transform:rotate(-16deg);opacity:.45}
+.song-select-kicker{display:flex;align-items:center;gap:10px;color:var(--select-pink);font:10px "Cascadia Code",Consolas,monospace;letter-spacing:.16em}
+.song-select-kicker i{width:38px;height:1px;background:linear-gradient(90deg,var(--select-pink),transparent)}
+.song-select-kicker small{margin-left:auto;color:#79818e;font:9px "Cascadia Code",Consolas,monospace;letter-spacing:.08em}
+.song-select-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:29px 0 14px;min-width:0}
+.song-select-heading>div{min-width:0}
+.song-select-heading small{display:block;color:#9da5b2;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-select-heading h2{margin:5px 0 5px;font-size:clamp(26px,3.4vw,45px);font-weight:680;letter-spacing:-.055em;line-height:1.08;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-select-heading p{margin:0;color:#747c8a;font:10px "Cascadia Code",Consolas,monospace;letter-spacing:.05em}
+.song-select-heading>strong{flex:none;color:var(--select-pink);font:700 clamp(52px,7vw,90px) "Cascadia Code",Consolas,monospace;letter-spacing:-.14em;line-height:.85;text-shadow:0 0 32px #f07ac133}
+.song-select-meta{display:flex;gap:17px;border-block:1px solid #3a3547;padding:10px 0;color:#a7afba;font:10px "Cascadia Code",Consolas,monospace}
+.song-select-meta span+span{color:#737c89}.song-select-meta span:first-child{color:#ded2e8}
+.song-difficulty-list{display:grid;gap:5px;margin:18px 0 16px;max-height:154px;overflow:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:#514a68 transparent}
+.song-difficulty-item{display:grid;grid-template-columns:34px minmax(0,1fr) 42px 56px;align-items:center;gap:9px;width:100%;min-height:34px;padding:0 10px;border:1px solid transparent;border-radius:3px;background:#171822aa;color:#a3a8b6;text-align:left;font-size:10px;font-weight:500}
+.song-difficulty-item:hover{background:#262039;border-color:#61527c;color:#f0e9f5}
+.song-difficulty-item.selected{background:linear-gradient(90deg,#f07ac11f,#8f7dff0d);border-color:#a865a1;color:#fff;box-shadow:inset 3px 0 var(--select-pink)}
+.difficulty-rank{font:10px "Cascadia Code",Consolas,monospace;color:#77778a}.selected .difficulty-rank{color:var(--select-pink)}
+.difficulty-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.difficulty-keys,.difficulty-stars{text-align:right;font:10px "Cascadia Code",Consolas,monospace;color:#818a9b}.difficulty-stars{color:#d5a0d0}.selected .difficulty-stars{color:#ffc0e9}
+.song-select-actions{display:flex;gap:8px;align-items:center;margin-top:auto;padding-top:7px}.song-select-actions button{min-height:40px;font-size:11px}.song-select-actions .primary{min-width:168px;background:var(--select-pink);border-color:var(--select-pink);color:#281325}.song-select-actions .primary:hover:not(:disabled){background:#ff9dd8;border-color:#ff9dd8}.song-select-actions .primary kbd{margin-left:13px;color:#512140;border-color:#9f557f;background:#ffffff45}
+.song-select-actions button+button{background:transparent;border-color:#493e5a;color:#c3b1ca}.song-select-hint{margin-top:13px;color:#6f7582;font:9px "Cascadia Code",Consolas,monospace;letter-spacing:.03em}
+.app-shell.idle.has-map .stage-ready{border-color:#51426a}
+@media(max-width:900px){.app-shell.idle .stage-ready{min-height:440px;padding:25px 25px 20px}.song-select-heading h2{font-size:34px}.song-select-heading>strong{font-size:64px}}
+@media(max-width:600px){.app-shell.idle .stage-ready{padding:23px 19px 18px;min-height:430px}.song-select-kicker small{display:none}.song-select-heading{gap:9px;margin-top:23px}.song-select-heading h2{font-size:29px}.song-select-heading>strong{font-size:54px}.song-select-meta{gap:11px;font-size:9px}.song-difficulty-list{max-height:138px}.song-difficulty-item{grid-template-columns:26px minmax(0,1fr) 34px 48px;padding-inline:7px;font-size:9px}.song-select-actions{flex-wrap:wrap}.song-select-actions .primary{flex:1;min-width:145px}.song-select-actions button+button{min-width:112px}}

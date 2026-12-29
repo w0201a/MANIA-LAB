@@ -1,0 +1,54 @@
+/* The selector stays outside the playfield. During play only the round status is pinned. */
+#practiceDialog{width:min(540px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;background:var(--surface);color:var(--ink);border:1px solid #405360;border-radius:16px;box-shadow:0 18px 75px #0008}
+#practiceDialog::backdrop{background:#02080ebd;backdrop-filter:blur(5px)}
+#practiceForm{padding:22px 24px 0;overflow-wrap:anywhere}
+#practiceForm header,#practiceForm footer,.practice-tools,.practice-scale{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#practiceForm h2{font-size:23px;line-height:1.3;font-weight:650;margin:3px 0}
+#practiceForm p{color:#a4b6c2;line-height:1.6;font-size:12px;margin:0}
+#practiceSong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#practiceCancel{font-size:21px;line-height:1;min-width:36px;padding:5px;background:transparent}
+#practiceCancel:hover{background:var(--raised)}
+.practice-tools{margin:20px 0 10px}
+.practice-tools strong{margin-right:auto;font-weight:600}
+.practice-tools button{padding:5px 10px;font-size:12px;min-height:32px}
+.practice-chart{height:74px;position:relative;background:repeating-linear-gradient(90deg,#1c2b34 0 1px,transparent 1px 10%),#0a1116;border-radius:6px;overflow:hidden}
+#practiceBars{display:flex;align-items:flex-end;gap:1px;position:absolute;inset:9px 0 0}
+#practiceBars i{flex:1;background:#618492;min-height:1px;border-radius:2px 2px 0 0}
+#practiceBand{position:absolute;top:0;bottom:0;background:#69e2cf32;border-inline:2px solid var(--accent);min-width:2px}
+.practice-scale,.practice-bound input[type=text],#practiceSummary,#practiceStatus{font-variant-numeric:tabular-nums}
+.practice-scale{margin:4px 0 10px;font-size:11px;color:#acbec9}
+.practice-bound{display:grid;grid-template-columns:auto minmax(40px,1fr) 104px;align-items:center;gap:14px;margin-block:9px}
+.practice-bound label{color:var(--accent);font-weight:600}
+.practice-bound input[type=text]{text-align:center}
+#practiceForm input[type=range]{height:28px;margin:0;background:linear-gradient(#364e5a,#364e5a) center/100% 5px no-repeat}
+#practiceForm input[type=range]::-webkit-slider-thumb{width:17px;height:17px;border:3px solid #183037;border-radius:50%;box-shadow:0 0 0 1px var(--accent)}
+#practiceSummary{display:block;font-size:13px;line-height:1.6;margin:14px 0 18px;color:var(--accent);padding:9px 12px;background:#132b2b;border-radius:6px}
+#practiceSummary.invalid{color:#ffb39f;background:#37241f}
+.practice-controls{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:14px}
+.practice-controls label{font-size:12px;color:#bdd0d9}
+.practice-controls select{margin-top:5px}
+.practice-loop{display:flex;align-items:center;gap:4px;min-height:38px;cursor:pointer}
+#practiceForm footer{margin:20px -24px 0;padding:15px 24px;background:#0d161d;border-top:1px solid var(--line)}
+#practiceGo{padding:9px 24px}
+body:has(#practiceDialog[open]){overflow:hidden}
+#practiceStatus{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:24;min-height:29px;font-size:12px;color:var(--accent);border-color:#315551;background:#0b1b1fee;padding:5px 9px}
+#practicePaused{color:var(--accent);white-space:pre-line;line-height:1.8}
+#result[data-outcome=practice] .result-outcome{color:var(--accent)}
+#result[data-outcome=practice] .leaderboard{display:none}
+.stage-ready #readyPractice{margin-top:-8px}
+@media(max-width:520px){
+  #practiceForm{padding:16px 15px 0}
+  #practiceForm footer{margin:16px -15px 0;padding:12px 15px}
+  #practiceForm h2{font-size:21px}
+  #practiceGo{padding-inline:15px}
+  .practice-controls{gap:8px;grid-template-columns:1fr 1fr}
+  .practice-loop{grid-column:1 / -1;min-height:28px}
+  .practice-bound{gap:9px;grid-template-columns:auto minmax(40px,1fr) 90px}
+  .practice-chart{height:56px}
+  .practice-tools{margin-top:14px}
+  .practice-tools button{padding-inline:7px}
+  #practiceStatus{font-size:10px;left:4px;top:4px}
+}
+@media(max-height:440px){
+  .stage-ready{overflow:auto;justify-content:safe center}
+}

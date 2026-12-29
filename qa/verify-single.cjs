@@ -1,0 +1,31 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const {createHash} = require('node:crypto');
+const assert = require('node:assert/strict');
+const single = require('../tools/single-target.cjs');
+const root = path.join(__dirname, '..');
+const version = require('../package.json').version;
+const read = file => fs.readFileSync(path.join(root,file), 'utf8');
+const html = fs.readFileSync(single, 'utf8');
+const manifest = JSON.parse(html.match(/<script id="singleFileManifest" type="application\/json">(.+?)<\/script>/s)[1]);
+assert.equal(manifest.version, version);
+const docs = JSON.parse(html.match(/  const docs = (\{[^\n]*\});\r?\n  const dialog = document\.getElementById\('singleFileHelp'\)/)[1]);
+const embedded = [...html.matchAll(/<(style|script) data-bundled-source="([^"]+)">\n([\s\S]*?)\n<\/\1>/g)];
+const refs = [...read('rhythm4k.html').matchAll(/(?:href|src)="((?:js|css)\/[\w.-]+)\?v=([^"]+)"/g)];
+assert.equal(refs.length,31);
+assert(refs.every(m=>m[2]===version));
+assert.deepEqual(embedded.map(x=>x[2]),refs.map(x=>x[1]));
+assert.equal(Object.keys(docs).length,9);
+const contents = new Map(embedded.map(m=>[m[2],m[3].replace(/<\\\/(script|style)/gi,'</$1')]));
+for(const [name,s] of Object.entries(docs)) contents.set(name,s);
+assert.equal(contents.size,40);
+assert.equal(manifest.assets.length,40);
+assert.equal(new Set(manifest.assets.map(m=>m.path)).size,40);
+for (const asset of manifest.assets) {
+  const s = contents.get(asset.path);
+  assert.equal(typeof s,'string');
+  assert(s===read(asset.path),'Content differs for '+asset.path);
+  assert.equal(createHash('sha256').update(s).digest('hex'),asset.sha256,asset.path);
+}
+console.log('PASS',version,'31 versioned runtime files, 9 documents, 40 matching SHA-256 digests');

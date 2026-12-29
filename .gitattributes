@@ -1,0 +1,2 @@
+# Preserve release input bytes across platforms, including mixed historical line endings.
+* -text

@@ -1,0 +1,155 @@
+/* 输入校准和演奏复盘 */
+#inputSettings .visual-setting { font-size: 12px; color: var(--ink); }
+#inputSettings .visual-setting:has(input[type=range]) {
+  grid-template-columns: auto minmax(60px, 1fr) 58px;
+}
+#inputSettings output { font-size: 11px; color: var(--accent); }
+#inputSettings select { font-size: 11px; }
+#inputSettings .input-hint, #inputSettings small, #inputSettings label input + span {
+  font-size: 11px;
+  line-height: 1.6;
+  color: #a7b9c3;
+}
+#inputSettings .input-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -4px 0 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+#inputSettings small { display: block; margin: -5px 0 6px; }
+#resetInputOffset { flex: none; font-size: 11px; padding: 5px 10px; min-height: 30px; }
+#resultCalibration:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  font-variant-numeric: tabular-nums;
+  background: #14272e;
+  border: 1px solid #2e4b50;
+  border-radius: 8px;
+}
+#resultCalibration div { flex: 1 1 220px; }
+#resultCalibration strong { font-size: 14px; }
+#resultCalibration p { font-size: 12px; line-height: 1.6; color: #afc4ce; margin: 3px 0 0; }
+#resultCalibration button { border-color: #467e74; background: #163333; color: var(--accent); min-height: 38px; }
+#resultCalibration button:hover, #resetInputOffset:hover { background: #244648; }
+.mania-review {
+  --review-pad: 16px;
+  min-width: 0;
+  background: #132029;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.mania-review > summary {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  gap: 12px;
+  padding: 10px var(--review-pad);
+  border-radius: inherit;
+}
+.mania-review > summary strong { flex-shrink: 0; }
+.mania-review > summary:hover { background: var(--raised); }
+.mania-review > summary span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--accent);
+}
+.mania-review .review-window {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px var(--review-pad);
+  border-top: 1px solid var(--line);
+  background: #69e2cf09;
+}
+.mania-review .review-window div { flex: 1 1 260px; }
+.mania-review .review-window p { margin: 3px 0 0; color: #b1c3ce; }
+.mania-review .review-practice {
+  color: var(--accent);
+  border-color: #467e74;
+  background: #163333;
+  min-height: 40px;
+}
+.mania-review table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: right;
+}
+.mania-review :is(th, td) {
+  padding: 8px var(--review-pad) 8px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 500;
+}
+.mania-review thead { font-size: 11px; color: #a7b9c3; }
+.mania-review th:first-child { width: 23%; padding-left: var(--review-pad); text-align: left; }
+.mania-review th:nth-child(2), .mania-review th:nth-child(3) { width: 16%; }
+.mania-review th:nth-child(4) { width: 22%; }
+.mania-review kbd {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: calc(100% - 24px);
+  margin-left: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mania-review tbody tr:hover { background: #ffffff06; }
+.mania-review .review-missed { color: var(--danger); font-weight: 700; }
+.mania-review .review-mean { color: #c0dbe0; }
+.mania-review .review-note {
+  border-top: 1px solid var(--line);
+  padding: 12px var(--review-pad);
+  line-height: 1.7;
+  color: #a7b9c3;
+}
+@media (max-width: 600px) {
+  .mania-review { --review-pad: 8px; }
+  .mania-review > summary { gap: 6px; }
+  .mania-review > summary span, .mania-review table { font-size: 11px; }
+  .mania-review .review-practice { width: 100%; }
+  .mania-review kbd { margin-left: 3px; padding: 1px 2px; max-width: calc(100% - 17px); }
+}
+
+/* Post-play only. Nothing is painted over the lanes or updated per keystroke. */
+#resultLatency {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: #17253a;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#resultLatency summary {
+  color: var(--ink);
+  cursor: pointer;
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+  border-radius: 11px;
+}
+#resultLatency summary::marker { color: var(--accent); }
+#resultLatency summary:hover { background: #ffffff08; }
+#latencySummary { margin-left: 14px; font-size: 12px; font-weight: 500; color: var(--accent); }
+#resultLatency .latency-body { padding: 0 16px 14px; }
+#resultLatency table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--ink); }
+#resultLatency :is(td,th) { text-align: right; padding: 8px 0; border-top: 1px solid var(--line); }
+#resultLatency th { font-weight: 500; }
+#resultLatency th:first-child { text-align: left; }
+#resultLatency thead { color: var(--muted); }
+#resultLatency td:last-child { color: var(--accent); }
+#resultLatency p { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+@media(max-width: 560px) {
+  #latencySummary { display: block; margin: 3px 0 0; }
+  #resultLatency summary { padding: 11px 10px; }
+  #resultLatency .latency-body { padding: 0 10px 12px; }
+  #resultLatency table { font-size: 12px; }
+}

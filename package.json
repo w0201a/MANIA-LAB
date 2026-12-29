@@ -1,0 +1,27 @@
+{
+  "name": "mania-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python -m http.server 8080 --bind 127.0.0.1",
+    "build:single": "node tools/build-single-file.cjs",
+    "test": "node qa/module-smoke.cjs",
+    "test:review": "node qa/review-unit.cjs",
+    "test:skin-compat": "node qa/skin-compat-audit.cjs && node qa/skin-storyboard-audit.cjs",
+    "test:skin-single": "node qa/skin-compat-audit.cjs --single && node qa/skin-storyboard-audit.cjs --single",
+    "test:storyboard-samples": "node qa/storyboard-sample-audit.cjs",
+    "test:latency": "node qa/audio-latency-audit.cjs",
+    "relay": "node qa/relay-server.mjs",
+    "test:relay": "node qa/relay-smoke.mjs",
+    "test:single": "node qa/verify-single.cjs",
+    "test:gameplay": "node qa/gameplay-audit.cjs",
+    "test:hitsounds": "node qa/hitsound-balance-audit.cjs && node qa/hitsound-balance-audit.cjs --single",
+    "test:all": "npm run build:single && npm run test:single && npm test && npm run test:review && npm run test:gameplay && npm run test:skin-compat && npm run test:skin-single && npm run test:latency && npm run test:hitsounds && npm run test:storyboard-samples"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "version": "0.17.19",
+  "license": "MIT",
+  "repository": "github:w0201a/MANIA-LAB"
+}

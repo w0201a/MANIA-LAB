@@ -15,6 +15,7 @@
 
   function createGameClock({
     audioElement = null,
+    hasAudioSource = () => Boolean(audioElement?.src ?? audioElement?.currentSrc),
     now = () => performance.now(),
     getRate = () => 1,
     getOffset = () => 0,
@@ -47,15 +48,11 @@
     }
 
     function audioDurationSongMs() {
+      if (!hasAudioSource()) return 0;
       const duration = Number(audioElement?.duration);
       return Number.isFinite(duration) && duration > 0
         ? audioSecondsToSongMs(duration)
         : 0;
-    }
-
-    function hasAudioSource() {
-      if (!audioElement) return false;
-      return Boolean(audioElement.currentSrc || audioElement.src || audioElement.getAttribute?.('src'));
     }
 
     function pauseAudio() {
@@ -98,6 +95,9 @@
 
     function continueFromAudioEnd() {
       if (!running || paused || waitingForAudioLead) return frozenSongMs;
+      if (!hasAudioSource()) return wallSongTime();
+      // The render loop can observe .ended before the media event arrives.
+      if (audioExhausted) return wallSongTime();
       const durationTime = audioDurationSongMs();
       const currentAudioTime = audioSecondsToSongMs(audioElement?.currentTime || 0);
       const continuationTime = Math.max(lastReportedSongMs, durationTime || currentAudioTime);
@@ -114,10 +114,10 @@
         return wallSongTime();
       }
 
-      if (!audioExhausted && audioElement?.ended) return continueFromAudioEnd();
-
-      const audioTime = Number(audioElement?.currentTime);
-      if (hasAudioSource() && !audioExhausted && !audioElement.paused && Number.isFinite(audioTime)) {
+      const useAudio = !audioExhausted && hasAudioSource();
+      if (useAudio && audioElement.ended) return continueFromAudioEnd();
+      const audioTime = useAudio ? Number(audioElement.currentTime) : NaN;
+      if (useAudio && !audioElement.paused && Number.isFinite(audioTime)) {
         const value = report(audioSecondsToSongMs(audioTime));
         // 每次读取音轨都同步备用墙钟。音轨结束或意外停止时，下一帧会从
         // 最后一个真实音频时间继续，不会跳回游戏开始时的旧锚点。
@@ -213,15 +213,9 @@
 
     function startAudioAtLeadBoundary() {
       if (!running || paused || !waitingForAudioLead) return getState(false);
-      const boundary = offset();
-      waitingForAudioLead = false;
-      audioExhausted = false;
-      frozenSongMs = boundary;
-      lastReportedSongMs = boundary;
-      setWallAnchor(boundary);
-      setAudioTime(0);
-      source = 'audio-ready';
-      return getState(false);
+      // A late frame may already have exposed a time past audio zero to
+      // input and replay. Start at that position without rewinding either.
+      return seek(Math.max(offset(), lastReportedSongMs));
     }
 
     function stop() {

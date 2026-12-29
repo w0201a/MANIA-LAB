@@ -10,16 +10,16 @@
   <meta property="og:description" content="在浏览器中游玩 1K–18K osu!mania 谱面，支持自定义皮肤和快捷键。" />
   <meta property="og:type" content="website" />
   <title>MANIA LAB · 浏览器节奏工作台</title>
-  <link rel="stylesheet" href="css/rhythm4k.css?v=0.17.19" />
-  <link rel="stylesheet" href="css/mania-practice.css?v=0.17.19" />
-  <link rel="stylesheet" href="css/mania-review.css?v=0.17.19" />
-  <link rel="stylesheet" href="css/mania-settings.css?v=0.17.19" />
-  <link rel="stylesheet" href="css/mania-workspace.css?v=0.17.19" />
+  <link rel="stylesheet" href="css/rhythm4k.css?v=0.17.22" />
+  <link rel="stylesheet" href="css/mania-practice.css?v=0.17.22" />
+  <link rel="stylesheet" href="css/mania-review.css?v=0.17.22" />
+  <link rel="stylesheet" href="css/mania-settings.css?v=0.17.22" />
+  <link rel="stylesheet" href="css/mania-workspace.css?v=0.17.22" />
 </head>
 <body>
   <div id="pageBackgroundLayer" aria-hidden="true"></div>
   <main>
-    <div class="title"><div><h1>osu!mania</h1><p>网页模拟器 · MANIA PLAYER <span class="app-version">v0.17.19</span></p></div><p id="keySummary">D F J K</p></div>
+    <div class="title"><div><h1>osu!mania</h1><p>网页模拟器 · MANIA PLAYER <span class="app-version">v0.17.22</span></p></div><p id="keySummary">D F J K</p></div>
     <div class="board">
       <canvas id="game" width="520" height="760"></canvas>
       <div id="menu" class="overlay">
@@ -216,8 +216,25 @@
       <label class="visual-setting" for="autoPlaySkipSilence">AutoPlay 跳过前奏 <input id="autoPlaySkipSilence" type="checkbox" checked><span>独立于手动按钮</span></label>
       <label class="visual-setting" for="autoPlaySkipOutro">AutoPlay 跳过尾奏 <input id="autoPlaySkipOutro" type="checkbox" checked><span>判定结束后结算</span></label>
       <label class="visual-setting" for="autoPlayTimeline">Auto 时间线 <select id="autoPlayTimeline"><option value="notes">首个—最后音符</option><option value="music">完整音乐时间</option></select></label>
-      <div class="visual-setting"><label for="autoPlaySeek">AutoPlay 跳转</label><input id="autoPlaySeek" type="range" min="0" max="100" step="0.1" value="0" disabled><output id="autoPlaySeekValue">0%</output></div>
-      <div id="autoPlayTransport" class="auto-transport" role="group" aria-label="AutoPlay 时间控制"><p id="autoPlayTime" aria-live="off">尚未开始 AutoPlay</p><div><button id="autoPlayFirst" type="button" disabled>首音符</button><button id="autoPlayPause" type="button" disabled>暂停谱面</button><button id="autoPlayLast" type="button" disabled>末音符</button></div><small id="autoPlayRangeHint">音符范围包含长条尾部；暂停后仍可跳转</small></div>
+      <div class="visual-setting"><label for="autoPlaySeek">AutoPlay 跳转</label><input id="autoPlaySeek" type="range" title="拖动预览时间，松开跳转" min="0" max="100" step="0.1" value="0" disabled><output id="autoPlaySeekValue">0%</output></div>
+      <div id="autoPlayTransport" class="auto-transport" role="group" aria-label="AutoPlay 时间控制">
+        <p id="autoPlayTime" aria-live="off">尚未开始 AutoPlay</p>
+        <div class="auto-position">
+          <input id="autoSeekTime" type="text" autocomplete="off" enterkeyhint="go" spellcheck="false" maxlength="20" aria-label="跳转到谱面时间，输入分秒或秒数" aria-describedby="autoPlayRangeHint autoSeekError" placeholder="1:23.456 或 83.456 秒" disabled>
+          <button id="autoSeekGo" type="button" disabled>跳转</button>
+        </div>
+        <small id="autoSeekError" role="status" hidden></small>
+        <div class="auto-actions">
+          <button id="autoSeekBack" type="button" aria-label="后退 5 秒" disabled>−5 秒</button>
+          <button id="autoPlayPause" type="button" disabled>暂停谱面</button>
+          <button id="autoSeekForward" type="button" aria-label="前进 5 秒" disabled>+5 秒</button>
+        </div>
+        <div class="auto-edges">
+          <button id="autoPlayFirst" type="button" disabled>首音符</button>
+          <button id="autoPlayLast" type="button" disabled>末音符</button>
+        </div>
+        <small id="autoPlayRangeHint">音符范围包含长条尾部，暂停后仍可跳转</small>
+      </div>
       <label class="visual-setting" for="autoPlay">自动播放 <input id="autoPlay" type="checkbox"><span>按谱面自动击打</span></label>
       <label class="visual-setting" for="noFail">不死模式 <input id="noFail" type="checkbox"><span>血量不会归零</span></label>
       <label class="visual-setting" for="odAdjustEnabled">Difficulty Adjust <input id="odAdjustEnabled" type="checkbox"><span>自定义 OD</span></label>
@@ -246,7 +263,7 @@
       <label class="visual-setting" id="perfectRequireRow" for="perfectRequire" hidden><span>Perfect 要求</span><input id="perfectRequire" type="checkbox"><span>仅允许 MAX 判定</span></label>
       <p style="margin:10px 0 0;color:var(--muted);font-size:11px">判定窗口按 osu!mania OD、速度和难度 Mod 计算，内部时间统一为 ms；F3/F4 调整下落速度，Esc 暂停/继续。</p>
     </details>
-    <div class="site-footer"><span>MANIA PLAYER · v0.17.19 · 1K–18K · 独立项目</span><span><a href="https://osu.ppy.sh/wiki/en/Skinning" target="_blank" rel="noreferrer">Skinning 规范</a> · <a href="https://github.com/ppy/osu" target="_blank" rel="noreferrer">ppy/osu 参考</a> · <a href="README.md" target="_blank" rel="noreferrer">开源信息</a> · <a href="CODE_GUIDE.md" target="_blank" rel="noreferrer">代码导览</a></span></div>
+    <div class="site-footer"><span>MANIA PLAYER · v0.17.22 · 1K–18K · 独立项目</span><span><a href="https://osu.ppy.sh/wiki/en/Skinning" target="_blank" rel="noreferrer">Skinning 规范</a> · <a href="https://github.com/ppy/osu" target="_blank" rel="noreferrer">ppy/osu 参考</a> · <a href="README.md" target="_blank" rel="noreferrer">开源信息</a> · <a href="CODE_GUIDE.md" target="_blank" rel="noreferrer">代码导览</a></span></div>
   </main>
   <dialog id="pauseBox" class="hidden" aria-labelledby="pauseTitle">
     <h2 id="pauseTitle">已暂停</h2>
@@ -317,32 +334,32 @@
   </dialog>
   <audio id="music"></audio>
   <video id="pageBackgroundVideo" class="page-background-video" muted autoplay loop playsinline></video>
-  <script src="js/mania-rules.js?v=0.17.19"></script>
-  <script src="js/mania-hold.js?v=0.17.19"></script>
-  <script src="js/mania-scoring.js?v=0.17.19"></script>
-  <script src="js/mania-statistics.js?v=0.17.19"></script>
-  <script src="js/mania-skip.js?v=0.17.19"></script>
-  <script src="js/mania-difficulty.js?v=0.17.19"></script>
-  <script src="js/beatmap-io.js?v=0.17.19"></script>
-  <script src="js/mania-audio.js?v=0.17.19"></script>
-  <script src="js/mania-clock.js?v=0.17.19"></script>
-  <script src="js/mania-input.js?v=0.17.19"></script>
-  <script src="js/mania-skin.js?v=0.17.19"></script>
-  <script src="js/mania-autoplay.js?v=0.17.19"></script>
-  <script src="js/mania-replay.js?v=0.17.19"></script>
-  <script src="js/mania-replay-integrity.js?v=0.17.19"></script>
-  <script src="js/mania-score-vault.js?v=0.17.19"></script>
-  <script src="js/mania-multiplayer.js?v=0.17.19"></script>
-  <script src="js/mania-storyboard-gl.js?v=0.17.19"></script>
-  <script src="js/mania-storyboard.js?v=0.17.19"></script>
-  <script src="js/mania-mods.js?v=0.17.19"></script>
-  <script src="js/mania-hud.js?v=0.17.19"></script>
-  <script src="js/mania-layout-editor.js?v=0.17.19"></script>
-  <script src="js/mania-practice.js?v=0.17.19"></script>
-  <script src="js/mania-review.js?v=0.17.19"></script>
-  <script src="js/mania-settings.js?v=0.17.19"></script>
-  <script src="js/mania-workspace.js?v=0.17.19"></script>
-  <script src="js/rhythm4k.js?v=0.17.19"></script>
+  <script src="js/mania-rules.js?v=0.17.22"></script>
+  <script src="js/mania-hold.js?v=0.17.22"></script>
+  <script src="js/mania-scoring.js?v=0.17.22"></script>
+  <script src="js/mania-statistics.js?v=0.17.22"></script>
+  <script src="js/mania-skip.js?v=0.17.22"></script>
+  <script src="js/mania-difficulty.js?v=0.17.22"></script>
+  <script src="js/beatmap-io.js?v=0.17.22"></script>
+  <script src="js/mania-audio.js?v=0.17.22"></script>
+  <script src="js/mania-clock.js?v=0.17.22"></script>
+  <script src="js/mania-input.js?v=0.17.22"></script>
+  <script src="js/mania-skin.js?v=0.17.22"></script>
+  <script src="js/mania-autoplay.js?v=0.17.22"></script>
+  <script src="js/mania-replay.js?v=0.17.22"></script>
+  <script src="js/mania-replay-integrity.js?v=0.17.22"></script>
+  <script src="js/mania-score-vault.js?v=0.17.22"></script>
+  <script src="js/mania-multiplayer.js?v=0.17.22"></script>
+  <script src="js/mania-storyboard-gl.js?v=0.17.22"></script>
+  <script src="js/mania-storyboard.js?v=0.17.22"></script>
+  <script src="js/mania-mods.js?v=0.17.22"></script>
+  <script src="js/mania-hud.js?v=0.17.22"></script>
+  <script src="js/mania-layout-editor.js?v=0.17.22"></script>
+  <script src="js/mania-practice.js?v=0.17.22"></script>
+  <script src="js/mania-review.js?v=0.17.22"></script>
+  <script src="js/mania-settings.js?v=0.17.22"></script>
+  <script src="js/mania-workspace.js?v=0.17.22"></script>
+  <script src="js/rhythm4k.js?v=0.17.22"></script>
 
 </body></html>
 

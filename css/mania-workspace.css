@@ -726,7 +726,27 @@ body .app-shell .right-panel .visual-setting>span.number-notice,body .number-not
 .live-settings .right-panel .settings-group-body:has(#hudComponent)>small{font-size:11px}
 #pauseBox.tuning{width:min(400px,calc(100vw - 24px));padding:0;border:0;overflow:visible;max-height:none;background:transparent;box-shadow:none}
 #pauseBox.tuning>:not(.live-settings),#pauseBox.tuning #autoPlayPause{display:none}
-#pauseBox.tuning .auto-transport>div{grid-template-columns:1fr 1fr}
+.right-panel #autoPlayTransport{display:grid;gap:7px;min-width:0}
+.right-panel #autoPlayTransport>p{margin:0;font:600 12px/1.6 Consolas,"Microsoft YaHei UI",monospace;color:var(--accent);font-variant-numeric:tabular-nums}
+.right-panel #autoPlayTransport>small{margin:0;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.right-panel #autoPlayTransport .auto-position{grid-template-columns:minmax(0,1fr) 64px}
+.right-panel #autoPlayTransport .auto-edges{grid-template-columns:1fr 1fr}
+.right-panel #autoPlayTransport button{min-height:34px;font-size:12px;padding:5px 3px}
+.right-panel #autoSeekTime{min-width:0;width:100%;height:36px;border-radius:7px;border:1px solid #425572;background:#101d2e;color:var(--ink);padding:0 9px;font:13px Consolas,"Microsoft YaHei UI",monospace}
+.right-panel #autoSeekTime::placeholder{font-size:12px;color:#a9bad3}
+.right-panel #autoSeekTime:focus{border-color:var(--accent);outline:1px solid var(--accent)}
+.right-panel #autoSeekTime[aria-invalid=true]{border-color:var(--warm)}
+.right-panel #autoSeekError{color:var(--warm)}
+.right-panel #autoSeekError[hidden]{display:none}
+.right-panel #autoPlayTransport #autoSeekGo:enabled{background:var(--accent);color:#0d2530;border-color:transparent;font-weight:650}
+.right-panel #autoPlayTransport #autoSeekGo:enabled:hover{filter:brightness(1.12)}
+.live-settings .right-panel .auto-entry{font:600 11px/1.4 "Segoe UI",sans-serif;color:var(--accent)}
+@media(min-width:761px){.app-shell.playing .live-settings .right-panel:not([open]):has(.auto-entry){width:156px}}
+.live-settings .right-panel[open] .auto-entry{display:none}
+@media(max-width:760px){.live-settings .right-panel .auto-entry{display:none}}
+.live-settings .right-panel #skipSettings.auto-first #autoPlayTransport{border:0;margin:0;padding:2px 2px 10px}
+.live-settings .right-panel #autoPlaySeek{touch-action:pan-y}
+#pauseBox.tuning #autoPlayTransport .auto-actions{grid-template-columns:1fr 1fr}
 #pauseBox.tuning .right-panel[open] .live-hint::before{content:'已暂停 · ';color:var(--accent)}
 #pauseBox.tuning[open]::backdrop{background:#070a1055}
 @media(min-width:1000px){

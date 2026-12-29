@@ -18,6 +18,8 @@
 | npm run test:latency | 浏览器音频图 |
 | npm run test:hitsounds | 模块与离线打击声 |
 | npm run test:gameplay | 两个入口的时钟、输入采样、判定、切谱、暂停恢复与画面 |
+| npm run test:auto-seek | 自动演奏的判定、停帧、拖动、定位、音量与音频恢复 |
+| npm run test:timing-regression | 前奏、结束事件、长条结算顺序、有声与无声切谱，另含三轮双入口时序对照 |
 | npm run test:all | 串行运行以上检查 |
 
 游玩测试使用全新浏览器上下文的游戏接口。它核对 1K、4K、7K、18K 的画面、计分、HUD 恢复和音频时钟，保存画布截图及帧间隔。它不测实体设备延迟。可选中继自测 npm run test:relay 需先运行 npm ci。

@@ -372,7 +372,7 @@
     let canvas, ctx;
     for (const [key, image] of Object.entries(images)) {
       const base = key.replace(animationFrame, '$1');
-      if (!names.has(key) && !names.has(base) && !/^mania-key[12s]d?$/.test(base)) continue;
+      if (!names.has(key) && !names.has(base) && !/^mania-keyb?[12s]d?$/.test(base)) continue;
       if (image.naturalHeight <= image.naturalWidth) continue;
       try {
         canvas ??= document.createElement('canvas');

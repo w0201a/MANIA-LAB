@@ -16,12 +16,14 @@
     "test:single": "node qa/verify-single.cjs",
     "test:gameplay": "node qa/gameplay-audit.cjs",
     "test:hitsounds": "node qa/hitsound-balance-audit.cjs && node qa/hitsound-balance-audit.cjs --single",
-    "test:all": "npm run build:single && npm run test:single && npm test && npm run test:review && npm run test:gameplay && npm run test:skin-compat && npm run test:skin-single && npm run test:latency && npm run test:hitsounds && npm run test:storyboard-samples"
+    "test:auto-seek": "node qa/auto-seek-audit.cjs --repeat",
+    "test:timing-regression": "node qa/timing-regression-audit.cjs",
+    "test:all": "npm run build:single && npm run test:single && npm test && npm run test:review && npm run test:gameplay && npm run test:auto-seek && npm run test:timing-regression && npm run test:skin-compat && npm run test:skin-single && npm run test:latency && npm run test:hitsounds && npm run test:storyboard-samples"
   },
   "dependencies": {
     "ws": "^8.18.0"
   },
-  "version": "0.17.19",
+  "version": "0.17.22",
   "license": "MIT",
   "repository": "github:w0201a/MANIA-LAB"
 }

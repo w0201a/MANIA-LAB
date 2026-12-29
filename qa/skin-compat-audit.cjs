@@ -393,6 +393,63 @@ async function audit() {
   const pen = pad.getContext('2d');
   pen.fillStyle = 'red'; pen.fillRect(0, 16, 64, 64);
   const padBytes = new Uint8Array(await (await new Promise(r => pad.toBlob(r))).arrayBuffer());
+  // Alternate legacy key names must work even with no per-key configuration.
+  const aliases = ['1','2','s'].flatMap(col => ['','d'].map(state =>
+    ['mania-keyb'+col+state+'.png', padBytes]));
+  await d.loadSkin(zip('LegacyKeys.osk', [
+    ['mania-note1.png',red],['mania-note2.png',blue],['mania-notes.png',cyan],...aliases,
+  ]));
+  for (const [keys, order] of [[4,'1221'],[7,'121s121']]) {
+    d.loadDebugMap(Array.from({length:keys},(_,lane)=>({lane,time:1200})),{keyCount:keys});
+    await d.startGame(); d.pauseGame();
+    const captureKeys = () => sampleArt(1200).filter(p=>p.name.startsWith('mania-key'));
+    const idle = captureKeys();
+    const notes = sampleArt(1200).filter(p=>p.name.startsWith('mania-note'));
+    for(let lane=0;lane<keys;lane++) d.pressLane(lane,1200);
+    const down = captureKeys();
+    const correct = (parts,suffix) => parts.length===keys && parts.every((p,i)=>
+      p.name==='mania-keyb'+order[i]+suffix && Math.abs(p.y+p.h*48/128-notes[i].y-notes[i].h/2)<1);
+    check(keys+'K / legacy key images, visible centres and pressed variants',
+      notes.length===keys && correct(idle,'') && correct(down,'d'), {idle,down,notes});
+    for(let lane=0;lane<keys;lane++) d.releaseLane(lane,1220);
+    d.quitToMenu();
+  }
+  // Sample a solid pixel above the judgement line, away from the line itself.
+  const keyGreen = await png('#00dd44',64,24), keyPink = await png('#dc0080',64,24);
+  const keyBlue = await png('#0840ec',64,24), keyGold = await png('#ffbb00',64,24);
+  const legacySet = [
+    ['mania-note1.png',red],['mania-note2.png',blue],['mania-notes.png',cyan],
+    ...['1','2','s'].flatMap(col=>[['mania-keyb'+col+'.png',keyGreen],['mania-keyb'+col+'d.png',keyPink]]),
+  ];
+  const keyPixels = async keys => {
+    d.loadDebugMap(Array.from({length:keys},(_,lane)=>({lane,time:2500})),{keyCount:keys});
+    await d.startGame(); d.pauseGame(); d.draw(1500);
+    const s = d.getState(), ctx = document.getElementById('game').getContext('2d');
+    const read = () => s.laneRects.map(rect => {
+      const pixel = ctx.getImageData(Math.floor(rect.x+rect.w/2),Math.floor(s.hitY-6),1,1);
+      return Array.from(pixel.data.slice(0,3)).join(',');
+    });
+    const idle = read();
+    for(let lane=0;lane<keys;lane++) d.pressLane(lane,2500);
+    d.draw(2500);
+    const down = read(), played = d.getState();
+    for(let lane=0;lane<keys;lane++) d.releaseLane(lane,2550);
+    d.quitToMenu();
+    return {keys,idle,down,parts:played.judgedCount,miss:played.judgements.miss};
+  };
+  await d.loadSkin(zip('LegacyColours.osk',legacySet));
+  const switches = [];
+  for(const keys of [4,...Array.from({length:18},(_,i)=>i+1),4]) switches.push(await keyPixels(keys));
+  check('1K–18K / switching charts preserves the actual key pixels and chord scores',
+    switches.every(s=>s.idle.length===s.keys && s.down.length===s.keys &&
+      s.idle.every(c=>c==='0,221,68') && s.down.every(c=>c==='220,0,128') &&
+      s.parts===s.keys && !s.miss), switches);
+  await d.loadSkin(zip('MixedKeys.osk',[...legacySet,['mania-key1.png',keyBlue],['mania-key1d.png',keyBlue],
+    ['custom.png',keyGold],['skin.ini','[Mania]\nKeys:4\nKeyImage0:custom\nKeyImage0D:custom']]));
+  const mixed = await keyPixels(4);
+  check('4K / per-column and standard assets override legacy keys for each state',
+    mixed.idle.join('|')==='255,187,0|0,221,68|0,221,68|8,64,236' &&
+    mixed.down.join('|')==='255,187,0|220,0,128|220,0,128|8,64,236',mixed);
   await d.loadSkin(zip('Landing.osk', [
     ['skin.ini', '[Mania]\nKeys:4\nHitPosition:460\nKeysUnderNotes:1'],
     ['mania-note1.png', await png('blue', 64, 64)], ['mania-key1.png', padBytes],
@@ -422,6 +479,32 @@ async function audit() {
     d.quitToMenu();
   }
   change('scrollDirection', 'down');
+  await d.loadSkin(zip('Sides.osk', [
+    ['skin.ini', '[Mania]\nKeys:4\nStageLeft: left\nStageRight: right'],
+    ['left.png', await png('#b5e5f3', 36, 154)], ['right.png', await png('#fe0aba', 36, 154)],
+    ...legacySet,
+  ]));
+  change('autoPlay',true);
+  d.loadDebugMap([{time:1000,lane:2},{time:2000,lane:1}],{keyCount:4});
+  await d.startGame();d.pauseAutoTransport();
+  for(const margin of [0,15]){
+    for(const id of ['trackLeft','trackRight']){
+      const input=document.getElementById(id);input.value=String(margin);input.oninput();
+    }
+    d.seekAutoPlayTo(50);
+    const state=d.getState(),art=sampleArt(1000);
+    const sides=art.filter(p=>p.name==='left'||p.name==='right');
+    check('Stage sides / '+margin+'% never cover an outer column',
+      sides.every(p=>(p.name==='left'?p.x+p.w<=state.fieldLeft+.001:p.x>=state.fieldRight-.001)&&near(p.h/p.w,154/36))&&
+      (!margin||sides.length===2),{sides,left:state.fieldLeft,right:state.fieldRight});
+    check('Auto / '+margin+'% seek shows pressed key and no hit tap',
+      state.judgedCount===1&&art.filter(p=>p.name==='mania-keyb2d').length===1&&
+      !art.some(p=>p.name==='mania-note2'&&p.y>=state.hitY-50),art);
+  }
+  d.quitToMenu();change('autoPlay',false);
+  for(const id of ['trackLeft','trackRight']){
+    const input=document.getElementById(id);input.value='0';input.oninput();
+  }
   chart(4);
   const line = document.getElementById('linePosition');
   line.value = '72';

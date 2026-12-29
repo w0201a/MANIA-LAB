@@ -1,8 +1,28 @@
 # MANIA LAB 代码导览
 
-当前应用版本 v0.17.19，回放规则引擎 v0.13.0。
+当前应用版本 v0.17.22，回放规则引擎 v0.13.0。
 
 回归脚本和环境说明见 [qa/README.md](qa/README.md)。npm run test:gameplay 可检查两种入口的计时、判定和 HUD。
+
+## v0.17.22 AutoPlay 时间控制
+
+- `js/mania-workspace.js` 的 `changeMode` 在自动演奏时把同一组时间控制移到演奏设置顶部，退出后恢复原来的行序和折叠状态。普通演奏、练习、回放和布局编辑器保留原有流程。
+- `js/rhythm4k.js` 的 `autoTimelineBounds` 区分音符、音乐和原调试接口的范围。`autoDrag` 暂存目标及拖动前的播放状态。输入期间只更新时间提示，确认时由 `commitAutoTime` 跳转。调节时间或切换范围不会写入音频补偿。
+- `seekAutoTime` 暂停时钟，停止旧采样，恢复目标前的检查点。`advanceSilentAuto` 与实时演奏共用 `autoPlayStep`，按时间先处理过期和自动尾判，再处理按键边沿。失败结算或重开更换帧集合时立即退出旧流程。保持 `expireMisses` 的过期游标，避免越过仍在判定窗中的同轨音符。
+- 普通暂停与 Auto 停帧都会静默推进到冻结时刻，并同步按下轨道。跳转完成后按重建的连击同步 Muted 音量，重新定位打击声、故事板、视频和音乐。正常播放沿用音量渐变。
+- `npm run test:auto-seek` 串行检查模块和断网单文件，包括反复跳转、自动重开和音频恢复。单独检查模块可运行 `node qa/auto-seek-audit.cjs --module --repeat`。
+
+## v0.17.21 切谱和无声计时
+
+- `js/rhythm4k.js` 向 `createGameClock` 传入 `hasAudioSource`，用当前谱面的 `audioUrl` 判断能否播放。浏览器移除音源后可能仍保留旧的 `currentSrc`，不能据此让无声谱等待起播、恢复旧音频或读取旧时长。
+- `qa/timing-regression-audit.cjs` 覆盖真实静音 WAV、内置练习谱、缺少音轨的独立谱面和暂停恢复。`qa/skin-compat-audit.cjs` 读取 1K 到 18K 的按键像素，并检查混合皮肤的配置优先级。
+
+## v0.17.20 音频边界、判定顺序与按键图
+
+- `js/mania-clock.js` 的 `startAudioAtLeadBoundary` 保留已向输入和渲染报告的时间。音轨结束后只切换一次到墙钟。`js/rhythm4k.js` 在偏移跨过音频零点时按暂停状态恢复播放，忽略旧媒体的结束事件。过期判定由演奏循环按手动补偿、回放或自动演奏的顺序执行。
+- `updateJudgement` 仅在 No Release 有长条到期时按尾部时间分段。每段先用 `expireMisses` 处理严格超过原窗口的漏键，检查失败条件，再结算仍按住的尾部。同刻仍在可判窗口内的普通键继续保留。计分倍率、录制格式和已有成绩不变。
+- `drawSkinKey` 对同一按键状态按指定图、常规名称、带 b 的名称依次查找。`js/mania-skin.js` 在解码时测量两套名称的透明边，避免每帧读取像素。
+- `npm run test:timing-regression` 分别检查两个入口，再交替运行三轮，记录固定输入误差、播放与暂停时钟、帧间隔和绘制耗时。
 
 ## v0.17.19 皮肤导入、切换与演奏
 

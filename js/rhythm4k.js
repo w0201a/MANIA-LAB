@@ -477,6 +477,7 @@
     input.addEventListener('change',()=>refreshRangeFill(input));
     // 隐藏重置按钮后仍保留一个不占空间的恢复入口：双击滑块回到
     // HTML 中声明的默认值，并沿用原有 input 事件更新对应设置。
+    if(input===autoPlaySeekInput)return;
     input.addEventListener('dblclick',()=>{
       if(input.disabled)return;
       input.value=input.defaultValue;
@@ -884,7 +885,10 @@
     const value=Number(currentMap?.meta?.AudioLeadIn);
     return Number.isFinite(value)&&value>0?value:0;
   }
-  const gameClock=createGameClock({audioElement:audioEl,getRate:modRate,getOffset:()=>audioOffset});
+  // Chromium can keep the old currentSrc after removeAttribute('src') and
+  // load(). The selected chart owns the playable URL, including after resume.
+  const gameClock=createGameClock({audioElement:audioEl,hasAudioSource:()=>!!audioUrl,
+    getRate:modRate,getOffset:()=>audioOffset});
   // 音频播放失败通常不会影响无声谱面的游戏时钟，但完全吞掉异常会让
   // 浏览器策略、文件格式或设备问题很难排查。这里统一记录真正异常；
   // NotAllowedError/AbortError 属于用户手势或切换音轨时的预期拒绝，不刷屏。
@@ -961,7 +965,7 @@
   autoPlaySkipOutroInput.checked=localStorage.getItem('mania-autoplay-skip-outro')===null?(skipSilenceInput.checked&&autoPlaySkipSilenceInput.checked):localStorage.getItem('mania-autoplay-skip-outro')!=='0';
   let firstNoteTime=0,lastNoteTime=0;
   function videoTimeForSong(songTimeMs){const start=Number(pageBackgroundVideo.dataset.start)||0;return Math.max(0,(songTimeMs-start)/1000);}
-  function syncVideoToSongTime(songTimeMs,play=false){
+  function syncVideoToSongTime(songTimeMs,play=false,force=false){
     const video=pageBackgroundVideo;
     if(!video.getAttribute('src')||(!videoBackgroundEnabledInput.checked&&!modCinema)||video.dataset.loadError){
       if(video.classList.contains('active'))video.classList.remove('active');
@@ -972,7 +976,7 @@
     const visible=songTimeMs>=(Number(video.dataset.start)||0)&&(!Number.isFinite(duration)||target<duration);
     video.classList.toggle('active',visible);if(video.playbackRate!==modRate())video.playbackRate=modRate();
     if(!visible){video.pause();return;}
-    if(video.readyState>=1&&Math.abs(video.currentTime-target)>.12){try{video.currentTime=target;}catch(error){reportNonFatalAudioError('同步视频时间',error);}}
+    if(video.readyState>=1&&Math.abs(video.currentTime-target)>(force ? .0005 : .12)){try{video.currentTime=target;}catch(error){reportNonFatalAudioError('同步视频时间',error);}}
     if(play&&video.paused)void playVideoSafely('视频背景播放');else if(!play)video.pause();
   }
   function updateVideoBackground(){
@@ -1098,12 +1102,18 @@
   const cinemaActive=()=>modCinema;
   function currentMods(){return Object.fromEntries(Object.entries(modControls).map(([id,c])=>[id,c.input.checked]));}
   function applyCinemaState(){document.body.classList.toggle('cinema-mode',modCinema);if(modCinema){storyboardCanvas.style.filter='none';storyboardOverlayCanvas.style.filter='none';}applyBackgroundStyle();updateVideoBackground();}
-  function updateModAudio(ms){
+  function updateModAudio(ms,seek=false){
     const now=performance.now(),target=modMuted?window.ManiaModRules.mutedVolume(combo,Number(mutedComboInput.value),mutedInverseInput.checked):1;
-    if(target!==mutedTarget){mutedGainStart=mutedGain;mutedTarget=target;mutedTransitionStart=now;}
+    if(seek){
+      // No part of a fade or beat at the old position should leak across a seek.
+      mutedLastBeat=ms;
+      mutedGain=mutedGainStart=mutedTarget=target;
+      mutedTransitionStart=now;
+    }else if(target!==mutedTarget){mutedGainStart=mutedGain;mutedTarget=target;mutedTransitionStart=now;}
     const t=Math.max(0,Math.min(1,(now-mutedTransitionStart)/500));mutedGain=mutedGainStart+(mutedTarget-mutedGainStart)*(1-Math.pow(1-t,5));mutedGainTime=now;
     const volume=masterVolume*musicVolume*Math.max(0,Math.min(1,mutedGain));
     if(audioEl.volume!==volume)audioEl.volume=volume;
+    if(seek)return;
     if(modMuted&&mutedMetronomeInput.checked&&!paused&&!rebuildingAutoPlay){const beats=beatPoints(currentMap?.timing),point=beats[beatIndex(beats,ms)];if(point){const beat=Math.floor((ms-point.time)/point.beatLength),tag=point.time+beat*point.beatLength;if(tag>mutedLastBeat){mutedLastBeat=tag;try{modAudioContext||=new (window.AudioContext||window.webkitAudioContext)();const oscillator=modAudioContext.createOscillator(),gain=modAudioContext.createGain();oscillator.frequency.value=beat%4?880:1320;gain.gain.setValueAtTime(masterVolume*(1-mutedGain)*.045,modAudioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.0001,modAudioContext.currentTime+.035);oscillator.connect(gain);gain.connect(modAudioContext.destination);oscillator.start();oscillator.stop(modAudioContext.currentTime+.04);}catch{}}}}
   }
   const modGuide=document.createElement('details');modGuide.className='mod-guide';modGuide.innerHTML='<summary>各 Mod 行为与实现范围</summary>';const guideBody=document.createElement('div');for(const[id,entry]of Object.entries(window.ManiaModRules.definitions)){const row=document.createElement('p');row.textContent=entry[0]+' · '+entry[2];guideBody.append(row);}const caveat=document.createElement('p');caveat.textContent='与原生仍有差异：NC 节拍伴奏、NC/DC 非默认速度的固定音高、FL Combo 动态尺寸及其 800ms 过渡、Muted 的原生音频采样未完全复刻；当前不宣称全选项逐帧相同。';guideBody.append(caveat);modGuide.append(guideBody);modBody.append(modGuide);
@@ -1167,7 +1177,7 @@
   // 这样触发效果可以在同一帧和回放时正确显示，又不会无限增长内存。
   let storyboardTriggerEvents=[],storyboardPassing=true,storyboardTriggerRevision=0;
   let storyboardSamples=[],storyboardSampleIndex=0,storyboardSamplesPlayed=0;
-  function recordStoryboardTrigger(name,time=gameActive?songMs():0){
+  function recordStoryboardTrigger(name,time=autoFrameMs??(gameActive?songMs():0)){
     if(!name||!Number.isFinite(time))return;
     storyboardTriggerEvents.push({name:String(name),time});storyboardTriggerRevision++;
     if(storyboardTriggerEvents.length>256)storyboardTriggerEvents.splice(0,storyboardTriggerEvents.length-256);
@@ -1630,7 +1640,12 @@
     audioOffsetValue.textContent=(audioOffset>=0?'+':'')+audioOffset+' ms';
     localStorage.setItem('mania-audio-offset',audioOffset);
     // 调整偏移时保持当前谱面时间，避免滑块一动 Note 突然跳过或回退。
-    if(before!==null){gameClock.seek(before);inputTimeline.rebase(before);}
+    if(before!==null){
+      gameClock.seek(before);inputTimeline.rebase(before);
+      if(canSeekAuto()){clearSeekError();syncAutoTransport(before);}
+      // A change can move the current instant out of the silent lead-in or outro.
+      if(!paused&&audioEl.paused&&gameClock.canPlayAudio())void playAudioSafely('调整音频偏移');
+    }
   };
   masterVolumeInput.oninput=()=>{masterVolume=+masterVolumeInput.value;localStorage.setItem('mania-master-volume',masterVolume);applyVolumes()};musicVolumeInput.oninput=()=>{musicVolume=+musicVolumeInput.value;localStorage.setItem('mania-music-volume',musicVolume);applyVolumes()};hitsoundVolumeInput.oninput=()=>{hitsoundVolume=+hitsoundVolumeInput.value;localStorage.setItem('mania-hitsound-volume',hitsoundVolume);applyVolumes()};
   document.getElementById('lineEdge').onclick=()=>{linePositionInput.value=100;linePositionInput.dispatchEvent(new Event('input',{bubbles:true}));};
@@ -1849,6 +1864,11 @@
     skipMode=mode;
     skipBtn.classList.toggle('hidden',!visible);
   }
+  function autoEndTime(){
+    if(!autoPlay)return currentStoryboardEnd();
+    const extra=autoPlayTimelineInput.value==='music'?renderLastEnd:currentStoryboardEnd();
+    return Math.max(extra,audioDurationSongMs());
+  }
   function updateSkipUi(ms){
     if(practice)return showSkipState('practice','练习按所选区间播放');
     if(replayMode)return showSkipState('replay','回放按原时间轴播放，不应用跳过设置');
@@ -1857,8 +1877,8 @@
     if(!completed&&target!==null&&ms<target){
       showSkipState('intro','前奏可跳过 · 保留首 Note 前 3 秒',skipSilenceInput.checked);
       if(!(autoPlay&&autoPlayTimelineInput.value==='music')&&(autoSkipIntroInput.checked||(autoPlay&&autoPlaySkipSilenceInput.checked)))skipBtn.onclick();
-    }else if(completed&&currentStoryboardEnd()>ms+1000){
-      showSkipState('tail',autoPlay&&autoPlaySkipOutroInput.checked?'判定已完成 · AutoPlay 自动结束尾奏':'判定已完成 · 可结束尾奏，或继续欣赏故事板',skipOutroInput.checked);
+    }else if(completed&&autoEndTime()>ms+1000){
+      showSkipState('tail',autoPlay&&autoPlayTimelineInput.value!=='music'&&autoPlaySkipOutroInput.checked?'判定已完成 · AutoPlay 自动结束尾奏':'判定已完成 · 可结束尾奏，或继续欣赏故事板',skipOutroInput.checked);
     }else showSkipState('waiting-tail',completed?'判定已完成':'演奏中 · 不跳过中途物件或长条');
   }
   // Debug callers retain 0..last-note semantics. UI explicitly selects its range.
@@ -1869,66 +1889,161 @@
     return {start:0,end:autoPlaySeekDurationMs(),mode:'chart'};
   }
   function formatTimelineTime(ms){const value=Math.max(0,Math.round(ms));return Math.floor(value/60000)+':'+String(Math.floor(value/1000)%60).padStart(2,'0')+'.'+String(value%1000).padStart(3,'0');}
+  const autoSeekTime=document.getElementById('autoSeekTime'),autoSeekGo=document.getElementById('autoSeekGo');
+  const autoSeekHint=document.getElementById('autoPlayRangeHint'),autoSeekError=document.getElementById('autoSeekError');
+  const autoBack=document.getElementById('autoSeekBack'),autoForward=document.getElementById('autoSeekForward');
+  const autoControls=[autoPlaySeekInput,autoPlayPauseBtn,autoSeekTime,autoSeekGo,
+    document.getElementById('autoPlayFirst'),document.getElementById('autoPlayLast')];
+  let autoDrag=null,autoFrameMs=null;
+  const canSeekAuto=()=>gameActive&&autoPlay&&!replayMode&&!practice;
+  function autoTarget(percent,bounds){
+    const ratio=Math.max(0,Math.min(100,Number(percent)||0))/100;
+    const ms=bounds.start+(bounds.end-bounds.start)*ratio;
+    // A round-trip through a percentage can land a fraction of a microsecond before an edge.
+    return Math.abs(ms-Math.round(ms))<1e-7?Math.round(ms):ms;
+  }
+  function clearSeekError(){
+    autoSeekTime.removeAttribute('aria-invalid');
+    autoSeekError.hidden=true;
+  }
   function syncAutoTransport(time=gameActive?gameClock.songTime():0){
-    const enabled=gameActive&&autoPlay&&!replayMode,bounds=autoTimelineBounds();
-    for(const id of ['autoPlayFirst','autoPlayLast','autoPlayPause'])document.getElementById(id).disabled=!enabled;
-    if(autoPlaySeekInput.disabled!==!enabled)autoPlaySeekInput.disabled=!enabled;
-    autoPlayPauseBtn.textContent=paused?'继续谱面':'暂停谱面';autoPlayPauseBtn.setAttribute('aria-pressed',String(paused));
-    const timeText=enabled?`${paused?'已暂停':'播放中'} · ${formatTimelineTime(time)} / ${formatTimelineTime(bounds.end)}`:'开启 AutoPlay 并开始演奏后可用';
-    if(autoPlayTime.textContent!==timeText)autoPlayTime.textContent=timeText;
-    document.getElementById('autoPlayRangeHint').textContent=bounds.mode==='music'?'完整音乐：0:00 到音轨结束，保留前奏与尾奏':'音符范围：'+formatTimelineTime(bounds.start)+' — '+formatTimelineTime(bounds.end)+'（含长条尾）';
-    if(enabled&&!autoPlaySeekInput.matches(':active')){const percent=Math.max(0,Math.min(100,(time-bounds.start)/Math.max(1,bounds.end-bounds.start)*100));autoPlaySeekInput.value=percent;
-      const formatted=percent.toFixed(1)+'%';
-      if(autoPlaySeekValue.textContent!==formatted){autoPlaySeekValue.textContent=formatted;refreshRangeFill(autoPlaySeekInput);}
+    const enabled=canSeekAuto(),bounds=autoTimelineBounds();
+    for(const node of autoControls)if(node.disabled===enabled)node.disabled=!enabled;
+    const backDisabled=!enabled||time<=bounds.start,forwardDisabled=!enabled||time>=bounds.end;
+    if(autoBack.disabled!==backDisabled)autoBack.disabled=backDisabled;
+    if(autoForward.disabled!==forwardDisabled)autoForward.disabled=forwardDisabled;
+    const pauseText=paused?'继续谱面':'暂停谱面';
+    if(autoPlayPauseBtn.textContent!==pauseText)autoPlayPauseBtn.textContent=pauseText;
+    if(autoPlayPauseBtn.getAttribute('aria-pressed')!==String(paused))autoPlayPauseBtn.setAttribute('aria-pressed',String(paused));
+    if(!enabled){
+      autoDrag=null;
+      autoSeekTime.value='';clearSeekError();
+      autoPlaySeekInput.value=0;autoPlaySeekValue.textContent='0%';refreshRangeFill(autoPlaySeekInput);
+      autoPlaySeekInput.removeAttribute('aria-valuetext');
     }
+    const shown=autoDrag?.target??time;
+    const status=autoDrag?'松开跳至':paused?'已暂停':'播放中';
+    const timeText=enabled?status+' · '+formatTimelineTime(shown)+' / '+formatTimelineTime(bounds.end):'开启 AutoPlay 并开始演奏后可用';
+    if(autoPlayTime.textContent!==timeText)autoPlayTime.textContent=timeText;
+    const hint=(bounds.mode==='music'?(audioDurationSongMs()>0?'完整音乐':'无音轨 · 使用谱面时间'):'音符范围 · 含长条尾')+
+      '　'+formatTimelineTime(bounds.start)+' — '+formatTimelineTime(bounds.end);
+    if(autoSeekHint.textContent!==hint)autoSeekHint.textContent=hint;
+    if(!enabled)return;
+    const span=bounds.end-bounds.start;
+    const percent=autoDrag?+autoPlaySeekInput.value:span>0?Math.max(0,Math.min(100,(time-bounds.start)/span*100)):(time>=bounds.end?100:0);
+    const formatted=percent.toFixed(1);
+    if(!autoDrag&&+autoPlaySeekInput.value!==+formatted){
+      autoPlaySeekInput.value=formatted;
+      refreshRangeFill(autoPlaySeekInput);
+    }
+    if(autoPlaySeekValue.textContent!==formatted+'%'){
+      autoPlaySeekValue.textContent=formatted+'%';
+    }
+    const accessible=formatted+'% · '+formatTimelineTime(shown);
+    if(autoPlaySeekInput.getAttribute('aria-valuetext')!==accessible)autoPlaySeekInput.setAttribute('aria-valuetext',accessible);
   }
   function seekAutoPlayTo(percent,mode='chart'){
-    if(!gameActive||!autoPlay||!currentMap)return;
-    const bounds=autoTimelineBounds(mode);
-    const target=bounds.start+(bounds.end-bounds.start)*Math.max(0,Math.min(100,Number(percent)||0))/100;
-    storyboardTriggerEvents=[];storyboardTriggerRevision++;resetStoryboardSampleCursor(target); // 谱面时间，单位 ms
-    // audio.currentTime 使用秒；audioOffset 只影响谱面时钟，不应重复叠加。
-    applyModRate();
-    gameClock.seek(target);
-    syncVideoToSongTime(target,!paused);
-    if(!paused&&gameClock.canPlayAudio())void playAudioSafely('AutoPlay 跳转后恢复音频');
-    // 从目标之前最近的规则检查点继续。检查点来自正常输入路径，不直接把
-    // 历史 Note 写成 Perfect；未覆盖的区间仍逐个执行官方按键状态帧。
+    if(canSeekAuto())seekAutoTime(autoTarget(percent,autoTimelineBounds(mode)));
+  }
+  function seekAutoTime(target){
+    if(!canSeekAuto()||!currentMap||!Number.isFinite(target))return false;
     const checkpoint=autoPlayCheckpointStore.findAtOrBefore(target);
     if(!checkpoint)throw new Error('AutoPlay 缺少初始检查点');
+    // Do not count replay reconstruction or a slow draw as time spent playing.
+    gameClock.pause();pageBackgroundVideo.pause();hitSoundPlayer.stopAll();
     restoreAutoPlayCheckpoint(checkpoint);
     lastSeekRestoredFrame=checkpoint.frameIndex;
     lastSeekReplayedFrames=0;
-    rebuildingAutoPlay=true;
-    try{
-      while(autoPlayFrameIndex<autoPlayFrames.length&&autoFrameTime(autoPlayFrameIndex)<=target){
-        const frame=autoPlayFrames.at(autoPlayFrameIndex++);
-        applyAutoPlayFrame(frame);
-        // 官方 FramedReplayInputHandler 会跨过每一个回放帧边界。这里也在
-        // 每个边界推进判定状态，避免一次跳过大量帧时漏掉 Hold 尾部状态。
-        updateJudgement(frame.time);
-        lastSeekReplayedFrames++;
-        skipRedundantAutoEdges(frame.time);
-        captureAutoPlayCheckpointIfDue(frame.time);
-      }
-      updateJudgement(target);
-    }finally{rebuildingAutoPlay=false}
-    // 跳转后的判定游标必须落在目标时间之后；否则先向后再向前拖动
-    // 会沿用旧游标，导致未来音符永远不会进入判定队列。
-    while(judgeIndex<notes.length&&notes[judgeIndex].time<=target)judgeIndex++;
-    autoPlayIndex=judgeIndex;
-    if(target<renderLastEnd){skipMode='waiting-tail';skipBtn.classList.add('hidden')}
+    if(!advanceSilentAuto(target,true))return;
+    // expireMisses owns the ordered cursor. A head due at target may still be unjudged.
+    resetStoryboardSampleCursor(target);
+    updateModAudio(target,true);
     fx=[];comboPop=0;pressFlash.fill(-Infinity);
-    keypad.querySelectorAll('.active').forEach(button=>button.classList.remove('active'));
+    skipMode='waiting-tail';skipBtn.classList.add('hidden');
+    applyModRate();
+    gameClock.seek(target);
+    syncVideoToSongTime(target,false,true);
     syncAutoTransport(target);
-    if(paused)draw(target);
+    draw(target);
+    if(!paused){
+      gameClock.resume();
+      if(gameClock.canPlayAudio())void playAudioSafely('AutoPlay 跳转后恢复音频');
+      syncVideoToSongTime(target,true);
+    }
+    return true;
   }
-  autoPlaySeekInput.oninput=()=>{autoPlaySeekValue.textContent=(+autoPlaySeekInput.value).toFixed(1)+'%';};
-  autoPlaySeekInput.onchange=()=>seekAutoPlayTo(autoPlaySeekInput.value,autoPlayTimelineInput.value);
-  autoPlayTimelineInput.onchange=()=>{localStorage.setItem('mania-autoplay-timeline',autoPlayTimelineInput.value);syncAutoTransport();};
-  document.getElementById('autoPlayFirst').onclick=()=>seekAutoPlayTo(0,'notes');
-  document.getElementById('autoPlayLast').onclick=()=>seekAutoPlayTo(100,'notes');
-  autoPlayPauseBtn.onclick=()=>{if(autoPlay&&gameActive){if(paused)resumeGame();else pauseAutoTransport();syncAutoTransport();}};
+  // A drag only previews time. Replay the interval once, on release, even for very large maps.
+  function cancelAutoDrag(){
+    if(!autoDrag)return;
+    const resume=autoDrag.resume;
+    autoDrag=null;
+    if(resume&&autoTransportPaused)resumeGame();
+    else syncAutoTransport();
+  }
+  function commitAutoTime(target){
+    if(!canSeekAuto())return;
+    const resume=autoDrag?.resume??!paused;
+    autoDrag=null;clearSeekError();autoSeekTime.value='';
+    // Leave the last frame inspectable instead of exiting to results under the user's hand.
+    const atEnd=target>=Math.max(renderLastEnd,autoTimelineBounds().end); // Music mode can have an outro.
+    if(atEnd&&!paused&&!pauseAutoTransport())return;
+    if(seekAutoTime(target)&&resume&&!atEnd&&autoTransportPaused)resumeGame();
+  }
+  autoPlaySeekInput.oninput=()=>{
+    if(!canSeekAuto())return;
+    const target=autoTarget(autoPlaySeekInput.value,autoTimelineBounds());
+    if(!autoDrag){
+      autoDrag={target,resume:!paused};
+      if(!paused&&!pauseAutoTransport())return;
+    }
+    autoDrag.target=target;
+    syncAutoTransport();
+  };
+  autoPlaySeekInput.onchange=()=>commitAutoTime(autoDrag?.target??autoTarget(autoPlaySeekInput.value,autoTimelineBounds()));
+  for(const group of [rightPanel,skipGroup]){
+    group.addEventListener('toggle',()=>{
+      if(group.open&&canSeekAuto())syncAutoTransport();
+    });
+  }
+  autoPlaySeekInput.onpointercancel=cancelAutoDrag;
+  autoPlaySeekInput.onblur=cancelAutoDrag;
+  autoPlaySeekInput.onpointerup=()=>{
+    const drag=autoDrag;
+    // Native range controls may omit change when dragged back to the exact starting value.
+    if(drag)setTimeout(()=>{if(drag===autoDrag)cancelAutoDrag();},0);
+  };
+  autoPlayTimelineInput.onchange=()=>{
+    cancelAutoDrag();clearSeekError();
+    localStorage.setItem('mania-autoplay-timeline',autoPlayTimelineInput.value);syncAutoTransport();
+  };
+  autoSeekTime.oninput=clearSeekError;
+  autoSeekTime.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==='Enter'){e.preventDefault();e.stopPropagation();autoSeekGo.onclick();}
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();autoSeekTime.value='';clearSeekError();autoSeekTime.blur();}
+  };
+  autoSeekGo.onclick=()=>{
+    const ms=window.ManiaPractice.parse(autoSeekTime.value.normalize('NFKC')),bounds=autoTimelineBounds();
+    if(!Number.isFinite(ms)||ms<bounds.start||ms>bounds.end){
+      autoSeekTime.setAttribute('aria-invalid','true');
+      autoSeekError.textContent=!Number.isFinite(ms)?'请填写分秒或秒数，如 1:23.456 或 83.456':
+        '请填 '+formatTimelineTime(bounds.start)+' 到 '+formatTimelineTime(bounds.end)+' 之间的时间';
+      autoSeekError.hidden=false;
+      return;
+    }
+    commitAutoTime(ms);
+  };
+  function stepAutoTime(delta){
+    const {start,end}=autoTimelineBounds(),time=gameClock.songTime();
+    // Switching from music to notes can leave the clock outside the selected range.
+    if(delta<0?time<=start:time>=end)return;
+    commitAutoTime(Math.max(start,Math.min(end,time+delta)));
+  }
+  autoBack.onclick=()=>stepAutoTime(-5000);
+  autoForward.onclick=()=>stepAutoTime(5000);
+  document.getElementById('autoPlayFirst').onclick=()=>commitAutoTime(autoTimelineBounds('notes').start);
+  document.getElementById('autoPlayLast').onclick=()=>commitAutoTime(autoTimelineBounds('notes').end);
+  autoPlayPauseBtn.onclick=()=>{if(canSeekAuto()){if(paused)resumeGame();else pauseAutoTransport();syncAutoTransport();}};
   showJudgeGuideInput.onchange=()=>{showJudgeGuide=showJudgeGuideInput.checked;localStorage.setItem('mania-judge-guide',showJudgeGuide?'1':'0')};
   function renderShortcuts(){shortcutGrid.innerHTML='';for(let i=0;i<keyCount;i++){const l=document.createElement('label');l.innerHTML='<span>轨道 '+(i+1)+'</span>';const b=document.createElement('button');b.type='button';b.className='shortcut-key';b.textContent=KEYNAMES[i];b.dataset.lane=i;b.onclick=()=>listenForKey(b);l.appendChild(b);shortcutGrid.appendChild(l)}[['slower','减慢下落'],['faster','加快下落'],['resetSpeed','重置速度'],['pause','暂停/继续']].forEach(([action,name])=>{const l=document.createElement('label');l.innerHTML='<span>'+name+'</span>';const b=document.createElement('button');b.type='button';b.className='shortcut-key';b.dataset.action=action;b.textContent=codeLabel(actionCodes[action]);b.onclick=()=>listenForKey(b);l.appendChild(b);shortcutGrid.appendChild(l)});[['开始','鼠标/触摸'],['重开','结果页按钮'],['返回菜单','Esc 菜单按钮'],['音量','设置滑块'],['全屏','浏览器全屏']].forEach(([name,value])=>{const l=document.createElement('label');l.innerHTML='<span>'+name+'</span><span class="shortcut-key" aria-hidden="true">'+value+'</span>';shortcutGrid.appendChild(l)})}
   let listeningButton=null;
@@ -3010,7 +3125,7 @@
   function setLayoutState(state){
     settingsTransfer.setIdle(state==='idle');
     if(state!=='idle')rejectKeyCapture(listeningButton,'已退出按键设置');
-    setWorkspaceMode(state);
+    setWorkspaceMode(state,autoPlay&&!practice&&!replayMode&&!layoutPreview);
     practiceButton.disabled=state!=='idle';
     document.getElementById('startBtn').disabled=state!=='idle'||!currentMap?.notes?.length;
     syncPracticeUi(state==='playing');
@@ -3066,7 +3181,8 @@
       time,
       frameIndex:autoPlayFrameIndex,
       noteStates:captureNoteStates(notes,pendingHoldTails,autoPlayHolds,paintNotes?totalScoringParts-notes.length:undefined),
-      scoring:snapshotScoreState(scoringState),health,lastDelta,
+      scoring:snapshotScoreState(scoringState),health,lastDelta,easyLivesRemaining,
+      storyboardPassing,triggers:storyboardTriggerEvents.slice(),
       timing:snapshotTimingState(timingState),
       laneCursor:Uint32Array.from(laneCursor),
       laneSweep:Uint32Array.from(laneSweep),
@@ -3081,7 +3197,7 @@
     autoPlayCheckpointStride=Math.max(256,Math.ceil(autoPlayFrames.length/12));
     nextAutoPlayCheckpointFrame=autoPlayCheckpointStride;
     lastSeekReplayedFrames=0;lastSeekRestoredFrame=0;
-    captureAutoPlayCheckpoint(-1);
+    captureAutoPlayCheckpoint(-Infinity);
   }
 
   function captureAutoPlayCheckpointIfDue(time){
@@ -3101,6 +3217,9 @@
     timingState=restoreTimingState(checkpoint.timing);
     syncScoringAliases();
     health=checkpoint.health;lastDelta=checkpoint.lastDelta;
+    easyLivesRemaining=checkpoint.easyLivesRemaining;judgementFailurePending=false;
+    storyboardPassing=checkpoint.storyboardPassing;
+    storyboardTriggerEvents=checkpoint.triggers.slice();storyboardTriggerRevision++;
     laneCursor=Array.from(checkpoint.laneCursor);
     laneSweep=Array.from(checkpoint.laneSweep);
     judgeIndex=checkpoint.judgeIndex;autoPlayIndex=checkpoint.autoPlayIndex;
@@ -3410,6 +3529,7 @@
         ?await window.ManiaAutoPlay.buildLargeAutoPlayFrames(notes,keyCount,f=>setImportPhase('准备自动演奏 · '+Math.floor(f*100)+'%',f))
         :buildAutoPlayFrames(notes,keyCount);
     }
+    autoDrag=null;autoSeekTime.value='';clearSeekError();
     if(autoPlay)initialiseAutoPlayCheckpoints();
     previewing=false;previewBtn.textContent='▶ 试听音乐';
     paused=false;autoTransportPaused=false;setPauseMenu(false);
@@ -3478,13 +3598,38 @@
     draw(initialSongMs);cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
   }
   function songMs(){return gameClock.songTime();}
+  // A pause may arrive after the audio passed an edge but before the next animation frame.
+  // Advance only the unseen interval, without playing its samples or duplicating input.
+  function advanceSilentAuto(target,seeking=false){
+    const frames=autoPlayFrames;
+    rebuildingAutoPlay=true;
+    try{
+      if(!autoPlayStep(target,seeking))return false;
+      autoFrameMs=target;
+      updateJudgement(target);
+    }finally{autoFrameMs=null;rebuildingAutoPlay=false;}
+    if(!gameActive||frames!==autoPlayFrames)return false;
+    for(let lane=0;lane<keyCount;lane++)keypad.children[lane]?.classList.toggle('active',autoPlayPressedLanes.has(lane));
+    return true;
+  }
+  function freezeAuto(){
+    hitSoundPlayer.stopAll();
+    const time=gameClock.songTime();
+    if(!advanceSilentAuto(time))return false;
+    mutedLastBeat=time;
+    resetStoryboardSampleCursor(time);
+    return true;
+  }
   function pauseAutoTransport(){
-    if(!gameActive||!autoPlay||replayMode||paused)return;
+    if(!canSeekAuto()||paused)return false;
     gameClock.pause();paused=true;autoTransportPaused=true;
-    cancelAnimationFrame(raf);pageBackgroundVideo.pause();setPauseMenu(false);
+    cancelAnimationFrame(raf);pageBackgroundVideo.pause();
+    if(!freezeAuto())return false;
+    setPauseMenu(false);
     document.getElementById('workspaceStatus').textContent='Auto 已停帧';
     setPauseAction('暂停菜单','play');
     draw(gameClock.songTime());syncAutoTransport();
+    return true;
   }
   function pauseGame(){
     // Cinema 只负责隐藏演奏中的 HUD，不应禁用系统级暂停。
@@ -3494,7 +3639,9 @@
     autoTransportPaused=false;
     releaseManualInputs();
     if(!gameActive)return;
-    gameClock.pause();paused=true;cancelAnimationFrame(raf);pageBackgroundVideo.pause();draw(gameClock.songTime());
+    gameClock.pause();paused=true;cancelAnimationFrame(raf);pageBackgroundVideo.pause();
+    if(canSeekAuto()&&!freezeAuto())return;
+    draw(gameClock.songTime());
     setPauseMenu(true);
     document.getElementById('workspaceStatus').textContent='已暂停';setPauseAction('继续','play');
     syncAutoTransport();
@@ -3673,7 +3820,7 @@
       replayRecorder?.edge(Number.isFinite(forcedNow)?forcedNow:songMs(),lane,true);
     }
     const w=playWindows(),now=Number.isFinite(forcedNow)?forcedNow:songMs();
-    if(!rebuildingAutoPlay)updateJudgement(now,w);
+    if(autoFrameMs===null)updateJudgement(now,w);
     if(!gameActive)return;
     // 先查找同轨尚未判定的正常 Note 或 Hold 头部。旧 Hold 已经判过
     // 头部时，如果下一枚 Note 已进入窗口，应由下一枚 Note 优先接收输入。
@@ -3736,7 +3883,7 @@
         finalizeHold(previous,now,false);
       }else{previous.judged=true;previous.headJudged=true;previous.headHit=false;previous.headJudge={name:'MISS',value:0};addJudgement(previous.headJudge,lane,now-previous.time,false);}
     }
-    if(judgementFailurePending&&!rebuildingAutoPlay){handleModFailure();return;}
+    if(judgementFailurePending){if(autoFrameMs===null)handleModFailure();return;}
     playHitSound(n,now,manual);
     n.headOffset=now-n.time;
     if(n.hold){
@@ -3854,6 +4001,47 @@
     if(!pendingHoldTails.size&&(!notes[judgeIndex]||notes[judgeIndex].time>=now-w.meh)&&
        !judgementFailurePending&&health>0)return;
     lastHealthTime=performance.now();
+    // An NR tail scores exactly at endTime. A late frame (or a replay seek)
+    // must not put a later MISS before that hit. Only split at active tails,
+    // leaving the normal cursor and the large-chart tap batching intact.
+    if(modNoRelease&&holdActive.size){
+      let due;
+      for(const n of holdActive.values()){
+        if(shouldAutoCompleteNoRelease(n.holding,n.endTime,now)){
+          due??=[];
+          due.push(n);
+        }
+      }
+      if(due){
+        if(due.length>1)due.sort((a,b)=>a.endTime-b.endTime);
+        let previous;
+        for(const n of due){
+          if(n.endTime!==previous){
+            expireMisses(n.endTime,w);
+            // A miss before this tail can already have ended the run (SD/PF).
+            if(stopOnJudgementFailure())return;
+          }
+          previous=n.endTime;
+          holdActive.delete(n.id);holdLaneActive[n.lane]=false;n.holding=false;
+          autoPlayHolds.delete(n);pendingHoldTails.delete(n);
+          finalizeHold(n,n.endTime,true);
+        }
+      }
+    }
+    expireMisses(now,w);
+    stopOnJudgementFailure();
+  }
+  function stopOnJudgementFailure(){
+    if(practice||modCinema||(!judgementFailurePending&&(health>0||noFail)))return false;
+    if(!judgementFailurePending&&modEZ&&easyLivesRemaining>0){
+      easyLivesRemaining--;health=1;
+      return false;
+    }
+    health=Math.max(0,health);
+    handleModFailure();
+    return true;
+  }
+  function expireMisses(now,w){
     // 普通 Note 和 Hold 头部只处理已经超过最晚头部窗口的对象。
     // 由于 notes 按时间排序，游标之后的对象不可能已经过期。
     while(judgeIndex<notes.length&&notes[judgeIndex].time<now-w.meh){
@@ -3879,11 +4067,6 @@
     // 的每帧复杂度从 O(全部 Note) 降为 O(过期 Note + 当前 Hold)。
     for(const n of pendingHoldTails){
       if(n.judged){pendingHoldTails.delete(n);continue;}
-      // No Release 在玩家仍按住时于尾部自动给出 Perfect，不要求精确松键。
-      if(shouldAutoCompleteNoRelease(holdActive.has(n.id),n.endTime,now)){
-        holdActive.delete(n.id);holdLaneActive[n.lane]=false;n.holding=false;autoPlayHolds.delete(n);pendingHoldTails.delete(n);
-        finalizeHold(n,n.endTime,true);continue;
-      }
       if(!isTailOverdue(now,n.endTime,w))continue;
       const wasHolding=holdActive.has(n.id);
       if(wasHolding){
@@ -3894,7 +4077,6 @@
       // 头部 MISS 或身体断开后的尾部才可能得到最高 MEH。
       finalizeHold(n,now,wasHolding);
     }
-    if(!practice&&!modCinema&&((health<=0&&!noFail)||judgementFailurePending)){if(!judgementFailurePending&&modEZ&&easyLivesRemaining>0){easyLivesRemaining--;health=1;}else{health=Math.max(0,health);handleModFailure();}}
   }
   function consumeRepeatedAutoTaps(time){
     // The first edge for each lane/time must go through pressLane (including
@@ -3958,14 +4140,27 @@
   function autoFrameTime(index){
     return autoPlayFrames.timeAt?autoPlayFrames.timeAt(index):autoPlayFrames[index].time;
   }
-  function autoPlayStep(now){
-    if(!autoPlay&&!modCinema)return;
-    // 只推进已到达的回放帧，复杂度与本帧实际输入数相关，而非谱面总 Note 数。
-    while(autoPlayFrameIndex<autoPlayFrames.length&&autoFrameTime(autoPlayFrameIndex)<=now){
-      const frame=autoPlayFrames.at(autoPlayFrameIndex++);
-      applyAutoPlayFrame(frame);
-      skipRedundantAutoEdges(frame.time);
+  function autoPlayStep(now,seeking=false){
+    if(!autoPlay&&!modCinema)return false;
+    const frames=autoPlayFrames;
+    // Live playback and seeking use the same ordering, even if a repaint spans many frames.
+    while(autoPlayFrameIndex<frames.length&&autoFrameTime(autoPlayFrameIndex)<=now){
+      const frame=frames.at(autoPlayFrameIndex++);
+      autoFrameMs=frame.time;
+      try{
+        updateJudgement(frame.time);
+        if(!gameActive||frames!==autoPlayFrames)return false;
+        applyAutoPlayFrame(frame);
+        if(!gameActive||frames!==autoPlayFrames)return false;
+        if(judgementFailurePending&&stopOnJudgementFailure())return false;
+        skipRedundantAutoEdges(frame.time);
+        if(seeking){
+          lastSeekReplayedFrames++;
+          captureAutoPlayCheckpointIfDue(frame.time);
+        }
+      }finally{autoFrameMs=null;}
     }
+    return true;
   }
   function visibleNoteRange(nowMs,notes){let lo=0,hi=notes.length;const before=nowMs-3000,after=nowMs+12000;while(lo<hi){const m=(lo+hi)>>1;if(notes[m].time<before)lo=m+1;else hi=m}const start=lo;hi=notes.length;while(lo<hi){const m=(lo+hi)>>1;if(notes[m].time<=after)lo=m+1;else hi=m}return [start,lo]}
 
@@ -4013,9 +4208,10 @@
     return !/^(?:0|false|no)$/i.test(value);
   }
   function drawSkinKey(lane,down,now){
-    const custom=skinActiveConfig?.keyImages[lane],base=skinColumnBase(lane).replace('note','key');
-    const image=(down&&(skinAnim(custom?.down,now)||skinAnim(base+'d',now)))||
-      skinAnim(custom?.normal,now)||skinAnim(base,now);
+    const custom=skinActiveConfig?.keyImages[lane],col=skinColumnBase(lane).at(-1);
+    const base='mania-key'+col,alternate='mania-keyb'+col;
+    const image=(down&&(skinAnim(custom?.down,now)||skinAnim(base+'d',now)||skinAnim(alternate+'d',now)))||
+      skinAnim(custom?.normal,now)||skinAnim(base,now)||skinAnim(alternate,now);
     if(!image)return;
     const r=laneRect(lane),up=scrollsTowardTop();
     // Tall keys contain the lane artwork above the receptor. Scale uniformly
@@ -4464,15 +4660,21 @@
         const w=fieldRight-MARGIN,h=w*bottom.naturalHeight/bottom.naturalWidth;
         drawSkinPart(bottom,MARGIN,up?TOP:fieldBottom-h,w,h,up);
       }
-      for(const left of [true,false]){
-        const image=left?skinArt('StageLeft','mania-stage-left',nowMs):skinArt('StageRight','mania-stage-right',nowMs);
-        if(!image)continue;
-        const width=Math.min(28,LW);
-        drawSkinPart(image,left?MARGIN:fieldRight-width,TOP,width,fieldBottom-TOP,up);
-      }
     }
-    // 轨道按键名称统一显示在画布下方的键盘条，避免高键数时在画布顶部拥挤。
     ctx.restore();
+    // Side artwork belongs in the margins. Clip at the canvas edge without squeezing it into a key.
+    if(userSkinLoaded&&(MARGIN>0||fieldRight<W)){
+      ctx.save();ctx.globalAlpha=trackOpacity;
+      const height=fieldBottom-TOP;
+      for(const left of [true,false]){
+        if(left?MARGIN<=0:fieldRight>=W)continue;
+        const image=left?skinArt('StageLeft','mania-stage-left',nowMs):skinArt('StageRight','mania-stage-right',nowMs);
+        if(!image?.naturalHeight)continue;
+        const width=height*image.naturalWidth/image.naturalHeight;
+        drawSkinPart(image,left?MARGIN-width:fieldRight,TOP,width,height,up);
+      }
+      ctx.restore();
+    }
     const recent=showLaneGlow&&fx.some(f=>frameNow-f.t<hitFlashDuration&&f.label!=='MISS'&&f.label!=='BREAK');
     const lineX=MARGIN+(fieldRight-MARGIN)*(1-hitLineWidth)/2,lineW=(fieldRight-MARGIN)*hitLineWidth;
     ctx.shadowColor='#69e2cf';ctx.shadowBlur=userSkinLoaded&&showLaneGlow?(recent?14:5)*(hitFlashStrength/100):0;
@@ -4590,15 +4792,20 @@
     let ms=songMs();
     if(gameClock.isWaitingForAudioLead()&&ms>=audioOffset){
       gameClock.startAudioAtLeadBoundary();
-      applyModRate();void playAudioSafely('音频起播');
+      if(gameClock.canPlayAudio()){applyModRate();void playAudioSafely('音频起播');}
       ms=gameClock.songTime();
     }
     updateModAudio(ms);
     playStoryboardSamples(practice?Math.min(ms,practice.to):ms);
     syncVideoToSongTime(ms,true);
-    if(autoPlay)syncAutoTransport(ms);
+    if(autoPlay&&rightPanel.open&&skipGroup.open)syncAutoTransport(ms); // Hidden sliders need no per-frame DOM writes.
     if(replayMode)replayStep(ms);
-    else if(autoPlay||modCinema){autoPlayStep(ms);updateJudgement(ms);}
+    else if(autoPlay||modCinema){
+      const frames=autoPlayFrames;
+      if(!autoPlayStep(ms))return;
+      updateJudgement(ms);
+      if(frames!==autoPlayFrames)return;
+    }
     else{
       const judgementMs=inputTimeline.expiry(ms),previousCount=judgedCount;
       replayRecorder?.sample(judgementMs,replayPressedLanes);
@@ -4621,7 +4828,7 @@
     const audioEnd=audioDurationSongMs();
     const endMs=playbackEndTime({
       lastObjectTime:renderLastEnd,
-      audioEndTime:audioEnd,storyboardEndTime:autoPlay&&autoPlayTimelineInput.value==='music'?Math.max(audioEnd,renderLastEnd):currentStoryboardEnd(),
+      audioEndTime:audioEnd,storyboardEndTime:autoEndTime(),
       missWindow:playWindows().miss,
       autoPlay,
       skipEnabled:skipSilenceInput.checked,
@@ -4838,17 +5045,14 @@
     refreshDifficultyOptions();
   };
   audioEl.addEventListener('ended',()=>{
-    if(practice&&!audioEl.ended)return;
+    if(!audioUrl||!audioEl.ended)return;
     if(!gameActive){
       if(previewing){previewing=false;previewBtn.textContent='▶ 试听音乐';}
       return;
     }
+    // Only switch clocks here. The loop applies input compensation, replay
+    // edges or AutoPlay frames before expiring any remaining objects.
     gameClock.continueFromAudioEnd();
-    // 先在音频最后一个可用时间点处理一次过期 Note/Hold，再结算。
-    // 不在 ended 事件中直接结算：谱面对象可能晚于音频，或 Hold 尾部仍在
-    // 判定窗口内。音频结束后 songMs() 会自动改用同一条墙钟时间轴，主循环
-    // 会在最后对象和尾部宽限都处理完后调用 finishGame()。
-    updateJudgement();
   });
   audioEl.addEventListener('error',()=>{
     const msg='音频加载失败：浏览器不支持该格式或谱面音频文件无效。';
@@ -5126,7 +5330,7 @@
   // Paused previews have no animation loop. Coalesce rapid slider changes into one redraw.
   let previewFrame=0;
   function refreshPausedView(event){
-    if(!gameActive||!paused||previewFrame||event.target.matches('.number-editor,#settingsSearch'))return;
+    if(!gameActive||!paused||previewFrame||event.target.matches('.number-editor,#settingsSearch,#autoPlaySeek,#autoSeekTime'))return;
     previewFrame=requestAnimationFrame(()=>{previewFrame=0;if(gameActive&&paused)draw(gameClock.songTime());});
   }
   rightPanel.addEventListener('input',refreshPausedView);rightPanel.addEventListener('change',refreshPausedView);

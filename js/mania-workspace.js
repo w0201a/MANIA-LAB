@@ -448,10 +448,12 @@ window.ManiaWorkspace = { init: function initWorkspace(ui){
   function resetFilter(){
     if(previous||search.value){search.value='';filter();}
   }
-  function changeMode(state){
+  function changeMode(state,autoActive=false){
     if(state!=='playing'&&saved){
       resetFilter();
       stack.classList.remove('live-settings','live-left');
+      get('skipSettings').classList.remove('auto-first');
+      heading.querySelector('.auto-entry')?.remove();
       original.forEach(({body,rows,title,name})=>{
         body.append(...rows);title.querySelector('small').remove();title.lastChild.nodeValue=name;
       });
@@ -479,6 +481,19 @@ window.ManiaWorkspace = { init: function initWorkspace(ui){
       group.open=i===0;
       panel.append(group);
     });
+    if(autoActive){
+      const group=get('skipSettings');
+      group.classList.add('auto-first');
+      const title=group.querySelector('summary');
+      const entry=document.createElement('span');
+      entry.className='auto-entry';entry.textContent='Auto';
+      heading.insertBefore(entry,liveHint);
+      groupBody(group).prepend(...['autoPlayTimeline','autoPlaySeek','autoPlayTransport'].map(row));
+      title.querySelector('small').previousSibling.nodeValue='Auto 跳转';
+      title.querySelector('small').textContent='时间线 · 暂停 · 跳过';
+      group.open=true;
+      panel.insertBefore(group,get('quickSettings'));
+    }
     settings.scrollTop=0;
   }
   function placeDrawer(){
